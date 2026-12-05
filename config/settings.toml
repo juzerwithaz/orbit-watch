@@ -37,6 +37,16 @@ min_valid_fraction = 0.8
 # Where monthly composites (GeoTIFF) and the summary CSV go. data/ is git-ignored.
 out_dir = "data/composites"
 
+[baseline]
+# No-ML water mask: a pixel is water if MNDWI > threshold.
+# method = "fixed" uses fixed_threshold for every month;
+# method = "otsu" picks a threshold per month from that month's own MNDWI values.
+# Chosen: fixed. The same rule every month, so a change in area means the water changed,
+# not the threshold. (Otsu's cut moved from +0.11 to -0.10 over 2024.)
+method = "fixed"
+fixed_threshold = 0.0
+out_dir = "data/baseline"
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"
