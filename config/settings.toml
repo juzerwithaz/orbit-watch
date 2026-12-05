@@ -1,0 +1,15 @@
+# OrbitWatch settings. Change values here, not in the code.
+
+[area]
+# GeoJSON file with the area we watch (one polygon).
+aoi_file = "config/aoi.geojson"
+
+[stac]
+# Microsoft Planetary Computer's STAC search endpoint. No account needed.
+url = "https://planetarycomputer.microsoft.com/api/stac/v1"
+collection = "sentinel-2-l2a"
+
+[search]
+# Date range to search, inclusive. One year for now.
+start = "2024-01-01"
+end = "2024-12-31"

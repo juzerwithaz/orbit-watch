@@ -1,0 +1,14 @@
+[project]
+name = "orbit-watch"
+version = "0.1.0"
+description = "Satellite change detection for lakes and water bodies using Sentinel-2"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+# We add libraries only when a step needs them, so every one has a reason.
+dependencies = [
+    "pystac-client>=0.8",   # searches STAC catalogues (step 2)
+]
+
+[tool.uv]
+# This is an app, not a library to publish: don't build/install it as a package.
+package = false

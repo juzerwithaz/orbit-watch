@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Chembarambakkam lake",
+        "note": "About 9 x 9 km box around the lake, lon/lat in WGS84 (EPSG:4326)"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [80.014, 12.970],
+            [80.098, 12.970],
+            [80.098, 13.050],
+            [80.014, 13.050],
+            [80.014, 12.970]
+          ]
+        ]
+      }
+    }
+  ]
+}
