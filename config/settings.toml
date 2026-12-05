@@ -9,6 +9,18 @@ aoi_file = "config/aoi.geojson"
 url = "https://planetarycomputer.microsoft.com/api/stac/v1"
 collection = "sentinel-2-l2a"
 
+[grid]
+# Map projection for all our rasters: UTM zone 44 North, which covers 78-84 deg E.
+# UTM is in metres, so "10" below really means 10 m pixels.
+crs = "EPSG:32644"
+resolution = 10
+
+[bands]
+# Asset names in the Planetary Computer sentinel-2-l2a collection.
+# B02 blue, B03 green, B04 red, B08 near-infrared (10 m);
+# B11, B12 shortwave-infrared (20 m); SCL scene classification (20 m).
+load = ["B02", "B03", "B04", "B08", "B11", "B12", "SCL"]
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"

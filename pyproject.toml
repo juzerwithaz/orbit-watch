@@ -6,7 +6,10 @@ readme = "README.md"
 requires-python = ">=3.11,<3.12"
 # We add libraries only when a step needs them, so every one has a reason.
 dependencies = [
-    "pystac-client>=0.8",   # searches STAC catalogues (step 2)
+    "pystac-client>=0.8",         # searches STAC catalogues (step 2)
+    "planetary-computer>=1.0.0",  # signs asset URLs so we may download them (step 3)
+    "odc-stac>=0.5.3",            # loads STAC items into an xarray grid (step 3)
+    "pillow>=13.0.0",             # writes PNG previews (step 3)
 ]
 
 [tool.uv]

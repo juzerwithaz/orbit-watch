@@ -50,3 +50,41 @@ One short note per step: what we built, why, and what I should be able to explai
   steps mask clouds **per pixel** using the SCL layer instead of throwing away whole scenes.
 - Why the two-tile duplicate matters: when loading data we must merge both tiles of the same day
   into one image, otherwise every date is counted twice.
+
+---
+
+## Step 3: Load one scene (week 1)
+
+**Built:** `pipeline/load_scene.py`, plus `[grid]` and `[bands]` in `config/settings.toml`.
+Saves `data/previews/2024-03-10_true_colour.png`.
+
+**Concepts:**
+- **Signing (planetary-computer).** Searching is open, but downloading the band files needs a
+  short-lived token. `planetary_computer.sign_inplace` adds it to each item's links. Still free,
+  no account.
+- **odc-stac** turns STAC items into an **xarray Dataset**: one 2-D array per band (y, x) plus a
+  time axis, all on one shared pixel grid.
+- **CRS / UTM.** We store everything in UTM zone 44N (EPSG:32644). UTM is measured in metres, so
+  "10 m pixel" is exact and areas (km² of water) are easy to compute. Lat/lon degrees are not
+  equal-sized squares.
+- **Resampling.** B11/B12/SCL are 20 m; we put them on the 10 m grid. Reflectance bands use
+  **bilinear** (smooth blend of neighbours). SCL uses **nearest**, because its values are class
+  codes (4 = vegetation, 6 = water, 9 = high cloud...). Averaging codes 4 and 9 into 6.5 would
+  be nonsense.
+- **groupby="solar_day"** merges the two tiles (44PLV + 44PMV) of the same pass into one image.
+
+**Result:** 889 × 916 pixels (≈ 8.9 × 9.2 km). The box sits well over the lake: open water in
+the middle, the Chennai-Bengaluru highway on top, the embankment along the east side.
+A few small clouds over the east edge: a good test for step 4.
+
+**Gotcha found: the +1000 offset.** Values are digital numbers, not reflectance. Since processing
+baseline 04.00 (Jan 2022), ESA adds 1000 to every value so that slightly negative readings
+(common over water) aren't cut to 0. Our scene is baseline 05.10, so:
+`reflectance = (DN - 1000) / 10000`. Planetary Computer doesn't put this in the metadata, so
+we'll apply it ourselves when making composites (step 5). It matters for MNDWI later, because
+the formula uses band *differences and ratios*, which an offset would distort.
+
+**I should be able to explain:**
+- Why all bands must share one grid before any per-pixel maths.
+- Why SCL uses nearest-neighbour resampling.
+- What the +1000 offset is and why ignoring it would bias a water index.
