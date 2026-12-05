@@ -45,16 +45,23 @@ def load_items(items: list, settings: dict, aoi: dict) -> xr.Dataset:
     )
 
 
-def stretch(band: np.ndarray, low: float = 2, high: float = 98) -> np.ndarray:
-    """Scale a band to 0-255 for display, clipping the darkest/brightest 2 %."""
-    valid = band[band > 0]  # 0 = nodata
-    lo, hi = np.percentile(valid, [low, high])
+def stretch(band: np.ndarray, clear=None, low: float = 2, high: float = 98) -> np.ndarray:
+    """Scale a band to 0-255 for display, clipping the darkest/brightest 2 %.
+
+    clear: optional True/False array. If given, only those pixels set the brightness range,
+    so bright clouds don't make the ground look black.
+    """
+    use = band > 0 if clear is None else (band > 0) & clear  # 0 = nodata
+    lo, hi = np.percentile(band[use], [low, high])
     return (np.clip((band - lo) / (hi - lo), 0, 1) * 255).astype(np.uint8)
 
 
-def save_true_colour(scene: xr.Dataset, path) -> None:
-    # True colour = red, green, blue bands in that order, like a normal photo.
-    rgb = np.dstack([stretch(scene[b].values) for b in ("B04", "B03", "B02")])
+def true_colour(scene: xr.Dataset, clear=None) -> np.ndarray:
+    """(rows, cols, 3) uint8 image. True colour = red, green, blue, like a normal photo."""
+    return np.dstack([stretch(scene[b].values, clear) for b in ("B04", "B03", "B02")])
+
+
+def save_png(rgb: np.ndarray, path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(rgb).save(path)
 
@@ -79,7 +86,7 @@ def main() -> None:
         print(f"  {band:<4} dtype={v.dtype}  min={v.min():>5}  max={v.max():>5}")
 
     out = ROOT / "data" / "previews" / f"{args.date}_true_colour.png"
-    save_true_colour(scene, out)
+    save_png(true_colour(scene), out)
     print(f"\nSaved {out.relative_to(ROOT)}")
 
 

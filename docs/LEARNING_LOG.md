@@ -88,3 +88,48 @@ the formula uses band *differences and ratios*, which an offset would distort.
 - Why all bands must share one grid before any per-pixel maths.
 - Why SCL uses nearest-neighbour resampling.
 - What the +1000 offset is and why ignoring it would bias a water index.
+
+---
+
+## Step 4: Cloud mask (week 1)
+
+**Built:** `pipeline/cloud_mask.py` (`invalid_mask`, `valid_fraction`), `[cloud_mask]` in
+settings, and before/after previews in `data/previews/<date>_cloud_mask.png`.
+
+**Concepts:**
+- **SCL (Scene Classification Layer).** ESA's processor gives every L2A pixel a class code:
+  3 cloud shadow, 4 vegetation, 5 bare soil/built, 6 water, 7 unclassified, 8/9 cloud,
+  10 thin cirrus... We mask classes `[0, 1, 3, 8, 9, 10]`.
+- **Why cloud *shadows* too.** A shadow makes the ground dark, and dark looks like water to
+  a water index. Unmasked shadows would create fake "new water".
+- **Dilation / buffer.** Grow the mask outward by N pixels (`scipy.ndimage.binary_dilation`).
+  SCL is made at 20 m and cloud edges are fuzzy, so the haze ring around a cloud is often
+  labelled clear. We use 3 px = 30 m (the cyan rings in the preview).
+- **Valid fraction** = share of pixels left after masking. It will decide later whether a month
+  has enough clear data to trust.
+
+**Evidence from our data:**
+| Date | Tile cloud % (step 2) | Valid in our box (3 px buffer) |
+|---|---|---|
+| 2024-03-10 | 0.8-5.7 | 96.5 % |
+| 2024-01-15 | 14.3-25.1 | 49.7 % |
+| 2024-08-22 | 36.9-60.3 | (mostly clear in SCL: 1.6 % + 0.7 % cloud) |
+
+The tile cloud % and our box's real cloudiness disagree a lot. That's why we mask per pixel.
+
+**Decisions:**
+- **Class 7 "unclassified" is NOT masked.** Drawn on the map, it traces the lake shoreline and
+  wetland edges (mixed water/plant pixels the classifier isn't sure about). Masking it would
+  remove exactly the pixels where change happens.
+- **3 px buffer** costs 1-4 % of pixels and catches cloud fringes.
+
+**Known weakness:** on 2024-01-15 SCL misses several small cumulus clouds and a thin haze over
+the lake. No mask is perfect. Two defences come next: the **monthly median** (a missed cloud is
+bright on one date, and the median of many dates ignores one odd value) and the valid-fraction
+check. A possible later upgrade is a dedicated cloud-probability model (e.g. s2cloudless).
+
+**I should be able to explain:**
+- Why we mask shadows, not just clouds.
+- Why we kept class 7, with the shoreline evidence.
+- What dilation does and the trade-off (more safety vs fewer usable pixels).
+- Why a single-date mask is not enough and the median helps.

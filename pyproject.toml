@@ -10,6 +10,7 @@ dependencies = [
     "planetary-computer>=1.0.0",  # signs asset URLs so we may download them (step 3)
     "odc-stac>=0.5.3",            # loads STAC items into an xarray grid (step 3)
     "pillow>=13.0.0",             # writes PNG previews (step 3)
+    "scipy>=1.17.1",              # grows the cloud mask (dilation) (step 4)
 ]
 
 [tool.uv]
