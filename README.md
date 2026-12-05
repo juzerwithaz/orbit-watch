@@ -46,6 +46,5 @@ uv run pytest
 |-------------|------------------------------------------------|
 | `config/`   | Area of interest (GeoJSON) and settings        |
 | `pipeline/` | Fetching scenes, cloud masks, monthly composites |
-| `docs/`     | Learning log, evaluation, architecture notes   |
 | `tests/`    | Tests                                          |
 | `data/`     | Downloaded and generated rasters (not in git)  |
