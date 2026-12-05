@@ -12,8 +12,19 @@ dependencies = [
     "pillow>=13.0.0",             # writes PNG previews (step 3)
     "scipy>=1.17.1",              # grows the cloud mask (dilation) (step 4)
     "rioxarray>=0.19.0",          # writes xarray grids as (Cloud-Optimized) GeoTIFFs (step 5)
+    "matplotlib>=3.11.2",         # draws the monthly overview grid (step 6)
 ]
 
 [tool.uv]
 # This is an app, not a library to publish: don't build/install it as a package.
 package = false
+
+[dependency-groups]
+dev = [  # only needed while developing, not to run the app
+    "pytest>=9.2.0",              # unit tests (step 6)
+]
+
+[tool.pytest.ini_options]
+# Let tests `import pipeline...` from the project root.
+pythonpath = ["."]
+testpaths = ["tests"]

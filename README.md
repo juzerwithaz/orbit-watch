@@ -28,6 +28,18 @@ Build cloud-free monthly composites (GeoTIFFs + `summary.csv` in `data/composite
 uv run python -m pipeline.composites
 ```
 
+Draw all months (true colour + MNDWI water index) in one image, `data/previews/2024_monthly_grid.png`:
+
+```powershell
+uv run python -m pipeline.monthly_grid
+```
+
+Run the tests (no downloads needed):
+
+```powershell
+uv run pytest
+```
+
 ## Layout
 
 | Folder      | What's in it                                   |

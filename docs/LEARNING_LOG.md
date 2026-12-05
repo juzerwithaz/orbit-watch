@@ -198,3 +198,53 @@ The rerun gave identical numbers for Jan-Sep: the pipeline is deterministic.
 - Why we convert to reflectance before any maths (offset would distort band ratios).
 - The difference between "valid %" (coverage) and "clear looks" (how many votes per pixel).
 - What a COG is and why a web map wants it.
+
+---
+
+## Step 6: Visual check + first tests (end of week 1)
+
+**Built:** `pipeline/indices.py` (`mndwi`), `pipeline/monthly_grid.py`
+(-> `data/previews/2024_monthly_grid.png`), and `tests/` (8 tests, `uv run pytest`).
+
+**Concepts:**
+- **MNDWI** = (Green - SWIR) / (Green + SWIR) = (B03 - B11) / (B03 + B11).
+  Water reflects a little green but absorbs almost all shortwave infrared -> positive.
+  Soil, buildings and plants reflect lots of SWIR -> negative. Dividing by the sum
+  ("normalised") makes it depend on the band *ratio*, not overall brightness.
+- **Fixed display scale.** Every month uses the same reflectance range (0-0.25) and the same
+  MNDWI range (-0.6..0.6). A per-image stretch would make a dim month look as bright as a
+  sunny one and hide real change.
+- **Unit tests** check small pieces of logic with tiny hand-made inputs, so they run in
+  seconds without internet. `SimpleNamespace` fakes a STAC item with only the fields we use.
+
+**What the grid shows (2024):**
+- MNDWI separates the lake from land very clearly in every usable month: a good sign for the
+  week-2 baseline.
+- **Water strength changes with season.** Oct and Feb are deep blue (MNDWI ~0.5). Apr-Aug the
+  lake interior is pale blue (~0.1-0.2): shallower, murkier or plant-covered water reflects
+  more SWIR. So a single fixed threshold (e.g. "MNDWI > 0.3") would wrongly call much of the
+  summer lake "not water". That's why the baseline will try **Otsu** (a threshold chosen
+  per image from its own histogram) next week.
+- The lake's outline shrinks from Mar to Aug and refills in Oct (north-east monsoon starts):
+  seasonal, not encroachment.
+- Jul, Sep, Dec are correctly flagged TOO CLOUDY (grey = no clear look).
+
+**What the tests pin down:**
+- Cloud classes masked, class 7 (shoreline) never masked.
+- Buffer: scipy's default dilation shape is a "+" cross, so 1 step grows a single pixel to
+  5 pixels (diagonals are reached only after 2 steps). Good to know if asked "is your buffer
+  a circle?": it's roughly a diamond.
+- Reflectance conversion uses the right offset per date (old vs new processing baseline),
+  and 0 becomes NaN.
+- MNDWI sign is right for water/land, and 0/0 gives NaN instead of crashing.
+
+**I should be able to explain:**
+- The MNDWI formula and why it works (physics: water absorbs SWIR).
+- Why a fixed threshold is risky here (seasonal MNDWI strength), motivating Otsu.
+- Why fixed display scales matter for comparing months.
+- What a unit test is and why ours don't touch the network.
+
+### Week 1 summary
+Fetch (STAC) -> load on a 10 m UTM grid -> SCL cloud mask with 3 px buffer -> reflectance ->
+monthly median COGs + valid/clear-look stats -> visual check. Three months of 2024 are too
+cloudy (Jul, Sep, Dec); Mar/Apr are the most reliable months for year-to-year comparison.
