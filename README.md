@@ -22,6 +22,12 @@ Search Sentinel-2 scenes over the area in `config/aoi.geojson`:
 uv run python -m pipeline.search_scenes
 ```
 
+Build cloud-free monthly composites (GeoTIFFs + `summary.csv` in `data/composites/`, ~15 min):
+
+```powershell
+uv run python -m pipeline.composites
+```
+
 ## Layout
 
 | Folder      | What's in it                                   |

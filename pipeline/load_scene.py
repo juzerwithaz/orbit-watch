@@ -17,12 +17,13 @@ from pystac_client import Client
 from pipeline.config import ROOT, load_aoi, load_settings
 
 
-def find_items(settings: dict, aoi: dict, date: str) -> list:
+def find_items(settings: dict, aoi: dict, date: str, sign: bool = True) -> list:
     catalog = Client.open(
         settings["stac"]["url"],
-        # Asset links on Planetary Computer need a short-lived token to download.
-        # sign_inplace adds that token to every item the search returns.
-        modifier=planetary_computer.sign_inplace,
+        # Asset links on Planetary Computer need a short-lived token (~1 hour) to download.
+        # sign_inplace adds that token to every item the search returns. Long jobs pass
+        # sign=False and sign each batch just before reading it, so tokens can't expire.
+        modifier=planetary_computer.sign_inplace if sign else None,
     )
     search = catalog.search(
         collections=[settings["stac"]["collection"]], intersects=aoi, datetime=date

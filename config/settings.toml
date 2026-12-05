@@ -30,6 +30,13 @@ classes = [0, 1, 3, 8, 9, 10]
 # Grow the mask by this many 10 m pixels, to catch hazy cloud edges SCL misses.
 buffer_px = 3
 
+[composite]
+# A month is flagged "too cloudy" if fewer than this share of pixels had at least one
+# clear look during the month.
+min_valid_fraction = 0.8
+# Where monthly composites (GeoTIFF) and the summary CSV go. data/ is git-ignored.
+out_dir = "data/composites"
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"

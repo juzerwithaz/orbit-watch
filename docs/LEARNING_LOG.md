@@ -133,3 +133,68 @@ check. A possible later upgrade is a dedicated cloud-probability model (e.g. s2c
 - Why we kept class 7, with the shoreline evidence.
 - What dilation does and the trade-off (more safety vs fewer usable pixels).
 - Why a single-date mask is not enough and the median helps.
+
+---
+
+## Step 5: Monthly composites (week 1)
+
+**Built:** `pipeline/composites.py`, `[composite]` in settings. Output (git-ignored):
+`data/composites/2024-01.tif ... 2024-12.tif` and `summary.csv`.
+
+**What happens per month:**
+1. Sign that month's items (fresh download tokens), load all its dates on our 10 m grid.
+2. **DN -> reflectance:** `(DN - 1000) / 10000`, offset chosen per date from
+   `s2:processing_baseline` (>= 04.00 has the +1000). 0 = no data -> NaN.
+3. **Mask:** cloud mask from step 4 on each date; masked pixels become NaN.
+4. **Median over time**, skipping NaN. Plus a `clear_count` band: clear looks per pixel.
+5. Save as a **COG**, and record valid % in `summary.csv`.
+
+**Concepts:**
+- **Median composite.** Per pixel, take the middle value of all clear dates in the month.
+  A cloud the mask missed is one extreme bright value; the median ignores it, a mean would
+  not. Result: one clean image per month, comparable month to month.
+- **NaN** ("not a number") marks "no data". `skipna` makes the median ignore it.
+- **COG (Cloud-Optimized GeoTIFF):** a GeoTIFF stored in tiles (512 x 512) plus zoomed-out
+  copies (overviews). A web map can fetch just the part/zoom it needs over HTTP. Our files
+  are float32 reflectance, ~16-19 MB each, bands named B02...B12 + clear_count.
+- **Valid fraction** of a month = share of pixels with at least one clear look.
+  `< 0.8` -> flagged TOO CLOUDY.
+
+**Results (2024):**
+| Month | Dates | Valid % | Mean clear looks | Flag |
+|---|---|---|---|---|
+| Jan | 6 | 86.8 | 1.6 | |
+| Feb | 6 | 99.1 | 2.6 | |
+| Mar | 6 | 100.0 | 4.9 | |
+| Apr | 6 | 100.0 | 4.7 | |
+| May | 6 | 82.8 | 1.2 | |
+| Jun | 6 | 100.0 | 1.0 | |
+| Jul | 6 | 3.5 | 0.0 | TOO CLOUDY |
+| Aug | 6 | 98.5 | 1.2 | |
+| Sep | 4 | 31.2 | 0.3 | TOO CLOUDY |
+| Oct | 7 | 100.0 | 3.2 | |
+| Nov | 6 | 89.2 | 1.5 | |
+| Dec | 5 | 42.6 | 0.5 | TOO CLOUDY |
+
+- Mar/Apr are the "gold" months (~5 clear looks per pixel). Good months to compare across years.
+- Many months pass on "valid %" but rest on ~1 clear look (Jun, Aug, May). Then the median is
+  just that one date, and a missed cloud can't be voted out. The flag only checks coverage;
+  `mean_clear_looks` tells us how much to trust a month.
+- **Seasonal shrinking is visible:** Mar -> Jun -> Aug the western arm shrinks and the
+  south-western arm dries out. Not encroachment, just season. This is exactly why the alert
+  rules compare the same month across years.
+
+**Engineering lesson (a real failure):** the first run crashed in October with
+"not recognized as being in a supported file format". That's what rasterio says when an HTTP
+download returns garbage (a network/server hiccup). Fixes:
+- `odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3)`:
+  retry failed downloads.
+- Sign each month just before reading it: download tokens last ~1 hour; a long job could
+  otherwise outlive them.
+The rerun gave identical numbers for Jan-Sep: the pipeline is deterministic.
+
+**I should be able to explain:**
+- Median vs mean for compositing, and why.
+- Why we convert to reflectance before any maths (offset would distort band ratios).
+- The difference between "valid %" (coverage) and "clear looks" (how many votes per pixel).
+- What a COG is and why a web map wants it.

@@ -1,0 +1,118 @@
+"""Step 5: one clean, cloud-free image per month (median composite).
+
+For each month: load every date, convert to reflectance, blank out masked pixels,
+take the per-pixel median over the month, save as a Cloud-Optimized GeoTIFF.
+Also writes summary.csv with how much of each month we could actually see.
+
+Run:  uv run python -m pipeline.composites
+"""
+
+import csv
+import warnings
+from collections import defaultdict
+
+import numpy as np
+import odc.stac
+import planetary_computer
+import rioxarray  # noqa: F401  (importing it adds the .rio tools to xarray objects)
+import xarray as xr
+
+from pipeline.cloud_mask import invalid_mask
+from pipeline.config import ROOT, load_aoi, load_settings
+from pipeline.load_scene import find_items, load_items
+
+REFLECTANCE_BANDS = ["B02", "B03", "B04", "B08", "B11", "B12"]
+
+
+def dn_offset(item) -> float:
+    """ESA adds +1000 to every value from processing baseline 04.00 (Jan 2022) onwards."""
+    baseline = float(item.properties["s2:processing_baseline"])
+    return -1000.0 if baseline >= 4.0 else 0.0
+
+
+def to_reflectance(ds: xr.Dataset, items: list) -> xr.Dataset:
+    """Digital numbers -> surface reflectance (0..1): (DN + offset) / 10000, per date."""
+    offsets = {it.datetime.date(): dn_offset(it) for it in items}
+    per_day = xr.DataArray(
+        [offsets[t.date()] for t in ds.time.to_index()], dims="time", coords={"time": ds.time}
+    )
+    out = ds[REFLECTANCE_BANDS].where(ds[REFLECTANCE_BANDS] > 0)  # 0 = no data -> NaN
+    return (out + per_day) / 10000.0
+
+
+def mask_clouds(refl: xr.Dataset, scl: xr.DataArray, cfg: dict) -> tuple[xr.Dataset, xr.DataArray]:
+    """Set cloudy pixels to NaN on every date. Returns (masked data, clear True/False per date)."""
+    # The buffer (dilation) works on one 2-D image at a time, so loop over dates.
+    invalid = np.stack([
+        invalid_mask(scl.isel(time=i).values.astype(np.uint8), cfg["classes"], cfg["buffer_px"])
+        for i in range(scl.sizes["time"])
+    ])
+    clear = xr.DataArray(~invalid, dims=scl.dims, coords=scl.coords)
+    return refl.where(clear), clear
+
+
+def build_month(items: list, settings: dict, aoi: dict) -> tuple[xr.Dataset, dict]:
+    items = [planetary_computer.sign(it) for it in items]  # fresh tokens for this month
+    ds = load_items(items, settings, aoi)
+    refl = to_reflectance(ds, items)
+    masked, clear = mask_clouds(refl, ds["SCL"], settings["cloud_mask"])
+
+    with warnings.catch_warnings():
+        # A pixel cloudy on every date gives "All-NaN slice": expected, it stays NaN.
+        warnings.simplefilter("ignore", RuntimeWarning)
+        # Median, not mean: a cloud the mask missed is one very bright value, and the
+        # middle value of several dates ignores it, while a mean would be dragged up.
+        composite = masked.median("time", skipna=True)
+
+    clear_count = clear.sum("time")  # how many clear looks each pixel got this month
+    composite["clear_count"] = clear_count.astype("float32")
+    stats = {
+        "n_dates": ds.sizes["time"],
+        "valid_fraction": float((clear_count > 0).mean()),
+        "mean_clear_looks": float(clear_count.mean()),
+    }
+    return composite.astype("float32"), stats
+
+
+def save_cog(composite: xr.Dataset, path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # COG = a normal GeoTIFF arranged in tiles + zoomed-out copies, so a web map can
+    # fetch only the part and zoom level it needs instead of the whole file.
+    composite.rio.to_raster(path, driver="COG", compress="DEFLATE")
+
+
+def main() -> None:
+    settings = load_settings()
+    aoi = load_aoi(settings)
+    out_dir = ROOT / settings["composite"]["out_dir"]
+    min_valid = settings["composite"]["min_valid_fraction"]
+
+    # GDAL (the library under rasterio) reads the files over HTTP. cloud_defaults turns on
+    # settings tuned for cloud storage (fewer, smarter requests). The retry settings re-try
+    # a failed download a few times instead of crashing on one network hiccup.
+    odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3)
+
+    year_range = f"{settings['search']['start']}/{settings['search']['end']}"
+    by_month = defaultdict(list)
+    for it in find_items(settings, aoi, year_range, sign=False):
+        by_month[f"{it.datetime:%Y-%m}"].append(it)
+
+    rows = []
+    print(f"{'month':<9}{'dates':>6}{'valid %':>9}{'clear looks':>13}  flag")
+    for month, items in sorted(by_month.items()):
+        composite, stats = build_month(items, settings, aoi)
+        save_cog(composite, out_dir / f"{month}.tif")
+        too_cloudy = stats["valid_fraction"] < min_valid
+        rows.append({"month": month, **stats, "too_cloudy": too_cloudy})
+        print(f"{month:<9}{stats['n_dates']:>6}{100 * stats['valid_fraction']:>9.1f}"
+              f"{stats['mean_clear_looks']:>13.1f}  {'TOO CLOUDY' if too_cloudy else ''}")
+
+    with open(out_dir / "summary.csv", "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"\nSaved {len(rows)} composites + summary.csv in {out_dir.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

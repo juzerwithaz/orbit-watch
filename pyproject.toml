@@ -11,6 +11,7 @@ dependencies = [
     "odc-stac>=0.5.3",            # loads STAC items into an xarray grid (step 3)
     "pillow>=13.0.0",             # writes PNG previews (step 3)
     "scipy>=1.17.1",              # grows the cloud mask (dilation) (step 4)
+    "rioxarray>=0.19.0",          # writes xarray grids as (Cloud-Optimized) GeoTIFFs (step 5)
 ]
 
 [tool.uv]
