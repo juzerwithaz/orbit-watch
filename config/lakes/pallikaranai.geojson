@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Pallikaranai marshland",
+        "note": "Pallikaranai marshland: wetland with reeds, south Chennai. ~9 x 9 km box, WGS84 lon/lat"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              80.173,
+              12.895
+            ],
+            [
+              80.257,
+              12.895
+            ],
+            [
+              80.257,
+              12.975
+            ],
+            [
+              80.173,
+              12.975
+            ],
+            [
+              80.173,
+              12.895
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

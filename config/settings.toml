@@ -1,8 +1,13 @@
 # OrbitWatch settings. Change values here, not in the code.
 
 [area]
-# GeoJSON file with the area we watch (one polygon).
-aoi_file = "config/aoi.geojson"
+# One GeoJSON file per lake in this folder; the file name is the lake's id.
+lakes_dir = "config/lakes"
+# Used when a script is run without --lake.
+default_lake = "chembarambakkam"
+
+[previews]
+out_dir = "data/previews"
 
 [stac]
 # Microsoft Planetary Computer's STAC search endpoint. No account needed.

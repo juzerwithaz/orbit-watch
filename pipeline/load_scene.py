@@ -2,7 +2,7 @@
 
 Checks that loading works and that our AOI box really sits over the lake.
 
-Run:  uv run python -m pipeline.load_scene --date 2024-03-10
+Run:  uv run python -m pipeline.load_scene --date 2024-03-10 [--lake puzhal]
 """
 
 import argparse
@@ -14,7 +14,7 @@ import xarray as xr
 from PIL import Image
 from pystac_client import Client
 
-from pipeline.config import ROOT, load_aoi, load_settings
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_aoi, load_settings
 
 
 def find_items(settings: dict, aoi: dict, date: str, sign: bool = True) -> list:
@@ -68,12 +68,12 @@ def save_png(rgb: np.ndarray, path) -> None:
 
 
 def main() -> None:
+    settings = load_settings()
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", default="2024-03-10", help="YYYY-MM-DD")
+    add_lake_arg(parser, settings)
     args = parser.parse_args()
-
-    settings = load_settings()
-    aoi = load_aoi(settings)
+    aoi = load_aoi(settings, args.lake)
     items = find_items(settings, aoi, args.date)
     print(f"{len(items)} items on {args.date}:", [it.id for it in items])
 
@@ -86,7 +86,7 @@ def main() -> None:
         v = scene[band].values
         print(f"  {band:<4} dtype={v.dtype}  min={v.min():>5}  max={v.max():>5}")
 
-    out = ROOT / "data" / "previews" / f"{args.date}_true_colour.png"
+    out = lake_dir(settings, "previews", args.lake) / f"{args.date}_true_colour.png"
     save_png(true_colour(scene), out)
     print(f"\nSaved {out.relative_to(ROOT)}")
 

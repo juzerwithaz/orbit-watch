@@ -4,15 +4,16 @@ Every later model has to beat this. For each monthly composite:
   MNDWI = (B03 - B11) / (B03 + B11), water = MNDWI > threshold.
 The threshold is either fixed (same for all months) or chosen per month with Otsu.
 
-Run:  uv run python -m models.mndwi_baseline
+Run:  uv run python -m models.mndwi_baseline [--lake puzhal]
 """
 
+import argparse
 import csv
 
 import numpy as np
 import rasterio
 
-from pipeline.config import ROOT, load_settings
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_settings
 from pipeline.indices import mndwi
 
 WATER, LAND, NODATA = 1, 0, 255  # values stored in the mask files
@@ -64,10 +65,10 @@ def save_mask(mask: np.ndarray, like_path, out_path) -> None:
         dst.write(mask, 1)
 
 
-def run(settings: dict) -> list[dict]:
-    comp_dir = ROOT / settings["composite"]["out_dir"]
+def run(settings: dict, lake: str) -> list[dict]:
+    comp_dir = lake_dir(settings, "composite", lake)
     cfg = settings["baseline"]
-    out_dir = ROOT / cfg["out_dir"]
+    out_dir = lake_dir(settings, "baseline", lake)
     pixel_m = settings["grid"]["resolution"]
 
     with open(comp_dir / "summary.csv") as f:
@@ -104,7 +105,10 @@ def run(settings: dict) -> list[dict]:
 
 def main() -> None:
     settings = load_settings()
-    rows = run(settings)
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    lake = parser.parse_args().lake
+    rows = run(settings, lake)
     fixed_t = settings["baseline"]["fixed_threshold"]
     print(f"{'month':<9}{'otsu t':>8}{f'water fixed>{fixed_t:g}':>17}{'water otsu':>12}"
           f"{'no data':>9}  (km2)")
@@ -113,7 +117,7 @@ def main() -> None:
         print(f"{r['month']:<9}{r['otsu_threshold']:>8.3f}{r['water_km2_fixed']:>17.2f}"
               f"{r['water_km2_otsu']:>12.2f}{r['nodata_km2']:>9.2f}{flag}")
     print(f"\nSaved masks ({settings['baseline']['method']}) + water_area.csv in "
-          f"{settings['baseline']['out_dir']}")
+          f"{lake_dir(settings, 'baseline', lake).relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

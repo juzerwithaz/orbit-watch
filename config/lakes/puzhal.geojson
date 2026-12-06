@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Puzhal (Red Hills) lake",
+        "note": "Puzhal (Red Hills) lake: large reservoir, north Chennai. ~9 x 9 km box, WGS84 lon/lat"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              80.124,
+              13.123
+            ],
+            [
+              80.208,
+              13.123
+            ],
+            [
+              80.208,
+              13.203
+            ],
+            [
+              80.124,
+              13.203
+            ],
+            [
+              80.124,
+              13.123
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

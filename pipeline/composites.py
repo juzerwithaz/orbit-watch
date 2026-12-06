@@ -4,9 +4,10 @@ For each month: load every date, convert to reflectance, blank out masked pixels
 take the per-pixel median over the month, save as a Cloud-Optimized GeoTIFF.
 Also writes summary.csv with how much of each month we could actually see.
 
-Run:  uv run python -m pipeline.composites
+Run:  uv run python -m pipeline.composites [--lake puzhal] [--start 2024-03-01 --end 2024-03-31]
 """
 
+import argparse
 import csv
 import warnings
 from collections import defaultdict
@@ -18,7 +19,7 @@ import rioxarray  # noqa: F401  (importing it adds the .rio tools to xarray obje
 import xarray as xr
 
 from pipeline.cloud_mask import invalid_mask
-from pipeline.config import ROOT, load_aoi, load_settings
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_aoi, load_settings
 from pipeline.load_scene import find_items, load_items
 
 REFLECTANCE_BANDS = ["B02", "B03", "B04", "B08", "B11", "B12"]
@@ -81,10 +82,29 @@ def save_cog(composite: xr.Dataset, path) -> None:
     composite.rio.to_raster(path, driver="COG", compress="DEFLATE")
 
 
+def write_summary(path, rows: list[dict]) -> None:
+    """Merge new month rows into summary.csv, so building only some months keeps the rest."""
+    merged = {}
+    if path.exists():
+        with open(path) as f:
+            merged = {r["month"]: r for r in csv.DictReader(f)}
+    merged.update({r["month"]: r for r in rows})
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(merged[m] for m in sorted(merged))
+
+
 def main() -> None:
     settings = load_settings()
-    aoi = load_aoi(settings)
-    out_dir = ROOT / settings["composite"]["out_dir"]
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    parser.add_argument("--start", default=settings["search"]["start"], help="YYYY-MM-DD")
+    parser.add_argument("--end", default=settings["search"]["end"], help="YYYY-MM-DD")
+    args = parser.parse_args()
+
+    aoi = load_aoi(settings, args.lake)
+    out_dir = lake_dir(settings, "composite", args.lake)
     min_valid = settings["composite"]["min_valid_fraction"]
 
     # GDAL (the library under rasterio) reads the files over HTTP. cloud_defaults turns on
@@ -92,9 +112,8 @@ def main() -> None:
     # a failed download a few times instead of crashing on one network hiccup.
     odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3)
 
-    year_range = f"{settings['search']['start']}/{settings['search']['end']}"
     by_month = defaultdict(list)
-    for it in find_items(settings, aoi, year_range, sign=False):
+    for it in find_items(settings, aoi, f"{args.start}/{args.end}", sign=False):
         by_month[f"{it.datetime:%Y-%m}"].append(it)
 
     rows = []
@@ -107,10 +126,7 @@ def main() -> None:
         print(f"{month:<9}{stats['n_dates']:>6}{100 * stats['valid_fraction']:>9.1f}"
               f"{stats['mean_clear_looks']:>13.1f}  {'TOO CLOUDY' if too_cloudy else ''}")
 
-    with open(out_dir / "summary.csv", "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
+    write_summary(out_dir / "summary.csv", rows)
     print(f"\nSaved {len(rows)} composites + summary.csv in {out_dir.relative_to(ROOT)}")
 
 

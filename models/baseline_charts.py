@@ -1,8 +1,9 @@
 """Charts for the MNDWI baseline: water area per month, and MNDWI histograms with thresholds.
 
-Run after models.mndwi_baseline:  uv run python -m models.baseline_charts
+Run after models.mndwi_baseline:  uv run python -m models.baseline_charts [--lake puzhal]
 """
 
+import argparse
 import csv
 
 import matplotlib
@@ -13,7 +14,7 @@ import numpy as np
 import rasterio
 
 from models.mndwi_baseline import otsu_threshold
-from pipeline.config import ROOT, load_settings
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_settings
 from pipeline.indices import mndwi
 
 FIXED_COLOUR, OTSU_COLOUR = "#257de0", "#f47230"  # validated categorical slots 1 and 2
@@ -28,7 +29,7 @@ def style(ax) -> None:
     ax.set_axisbelow(True)
 
 
-def area_chart(rows: list[dict], fixed_t: float, out) -> None:
+def area_chart(rows: list[dict], fixed_t: float, lake: str, out) -> None:
     months = [r["month"][5:] for r in rows]  # "2024-03" -> "03"
     cloudy = np.array([r["too_cloudy"] == "True" for r in rows])
     fig, ax = plt.subplots(figsize=(8, 4.2))
@@ -48,7 +49,7 @@ def area_chart(rows: list[dict], fixed_t: float, out) -> None:
     ax.set_ylim(0, None)
     ax.set_ylabel("Water area (km²)", color=INK, fontsize=10)
     ax.set_xlabel("Month of 2024", color=INK, fontsize=10)
-    ax.set_title("Chembarambakkam: water area per month, MNDWI baseline",
+    ax.set_title(f"{lake.title()}: water area per month, MNDWI baseline",
                  loc="left", color=INK, fontsize=11)
     ax.legend(frameon=False, fontsize=9, loc="lower left")
     ax.text(0.99, 0.02, "hollow dot = too cloudy (area undercounted)", transform=ax.transAxes,
@@ -59,7 +60,9 @@ def area_chart(rows: list[dict], fixed_t: float, out) -> None:
 
 def histogram_chart(comp_dir, months: list[str], fixed_t: float, out) -> None:
     """Small multiples: one MNDWI histogram per month, with both thresholds marked."""
-    fig, axes = plt.subplots(1, len(months), figsize=(4.2 * len(months), 3.4), sharey=True)
+    fig, axes = plt.subplots(1, len(months), figsize=(4.2 * len(months), 3.4), sharey=True,
+                             squeeze=False)
+    axes = axes[0]
     for ax, month in zip(axes, months):
         with rasterio.open(comp_dir / f"{month}.tif") as src:
             b = {n: src.read(i + 1) for i, n in enumerate(src.descriptions)}
@@ -88,14 +91,23 @@ def histogram_chart(comp_dir, months: list[str], fixed_t: float, out) -> None:
 
 def main() -> None:
     settings = load_settings()
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    parser.add_argument("--hist-months", default="2024-03,2024-08",
+                        help="months to show as histograms, comma-separated")
+    args = parser.parse_args()
+
     fixed_t = settings["baseline"]["fixed_threshold"]
-    with open(ROOT / settings["baseline"]["out_dir"] / "water_area.csv") as f:
+    with open(lake_dir(settings, "baseline", args.lake) / "water_area.csv") as f:
         rows = list(csv.DictReader(f))
-    previews = ROOT / "data" / "previews"
-    area_chart(rows, fixed_t, previews / "2024_water_area.png")
-    histogram_chart(ROOT / settings["composite"]["out_dir"], ["2024-03", "2024-08"],
-                    fixed_t, previews / "2024_mndwi_histograms.png")
-    print("Saved data/previews/2024_water_area.png and 2024_mndwi_histograms.png")
+    previews = lake_dir(settings, "previews", args.lake)
+    previews.mkdir(parents=True, exist_ok=True)
+    area_chart(rows, fixed_t, args.lake, previews / "water_area.png")
+    have = {r["month"] for r in rows}
+    months = [m for m in args.hist_months.split(",") if m in have]
+    histogram_chart(lake_dir(settings, "composite", args.lake), months, fixed_t,
+                    previews / "mndwi_histograms.png")
+    print(f"Saved water_area.png and mndwi_histograms.png in {previews.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

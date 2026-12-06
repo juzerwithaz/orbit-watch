@@ -3,14 +3,16 @@
 Prints one line per scene (date, tile, cloud cover) and a per-month summary.
 Nothing is downloaded: STAC search only returns metadata ("items").
 
-Run:  uv run python -m pipeline.search_scenes
+Run:  uv run python -m pipeline.search_scenes [--lake puzhal]
 """
 
 from collections import defaultdict
 
 from pystac_client import Client
 
-from pipeline.config import load_aoi, load_settings
+import argparse
+
+from pipeline.config import add_lake_arg, load_aoi, load_settings
 
 # Scenes under this cloud cover are "probably usable". Only for the summary here;
 # real cloud handling happens per pixel in a later step.
@@ -30,7 +32,9 @@ def search_scenes(settings: dict, aoi: dict) -> list:
 
 def main() -> None:
     settings = load_settings()
-    aoi = load_aoi(settings)
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    aoi = load_aoi(settings, parser.parse_args().lake)
     items = search_scenes(settings, aoi)
     items.sort(key=lambda it: it.datetime)
 

@@ -1,0 +1,39 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Porur lake and nearby tanks",
+        "note": "Porur lake and nearby tanks: small urban lakes, west Chennai. ~9 x 9 km box, WGS84 lon/lat"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              80.113,
+              12.998
+            ],
+            [
+              80.197,
+              12.998
+            ],
+            [
+              80.197,
+              13.078
+            ],
+            [
+              80.113,
+              13.078
+            ],
+            [
+              80.113,
+              12.998
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
