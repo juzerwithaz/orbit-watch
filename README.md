@@ -17,7 +17,8 @@ shown on a map with a timeline.
 - [x] One clean, cloud-free image per month, with a "too cloudy" flag
 - [x] Water map without machine learning (water index), plus lake area per month
 - [x] Four lakes, with one kept aside to test on a lake the model never saw
-- [ ] Cut images into small squares and hand-label them (water / sand-bare soil / built-up / other)
+- [x] Cut images into small squares, pick 200 to label, and set up labelling in QGIS
+- [ ] Hand-label the 200 squares (water / sand-bare soil / built-up / other)
 - [ ] Train a U-Net (deep learning) and compare it with the simple water map
 - [ ] Detect lasting change, comparing the same month across years
 - [ ] Web app: map, timeline slider, before/after swipe, list of lakes
@@ -136,7 +137,23 @@ Cut every lake's monthly images into 128 x 128 px squares for labelling (train/t
 uv run python -m labeling.export_patches
 ```
 
-Tests (no downloads needed):
+## Labelling
+
+200 squares (25 places per lake, March and August) are labelled by hand in QGIS, with water
+pre-drawn from the water map. The labels are published in `labels/` (one GeoPackage per lake,
+plus a QGIS project and `queue.csv`). How to label: [labeling/GUIDE.md](labeling/GUIDE.md).
+
+```powershell
+uv run python -m labeling.progress
+```
+
+```powershell
+uv run python -m labeling.rasterize_labels
+```
+
+## Tests
+
+No downloads needed:
 
 ```powershell
 uv run pytest
@@ -149,7 +166,8 @@ uv run pytest
 | `config/`   | Lake boxes (GeoJSON) and settings                     |
 | `pipeline/` | Finding and loading images, cloud mask, monthly images |
 | `models/`   | Water maps: the simple baseline now, the U-Net later  |
-| `labeling/` | Cutting images into squares for labelling             |
+| `labeling/` | Cutting images into squares, labelling tools and guide |
+| `labels/`   | Hand-made labels (shapes), QGIS projects, label queue |
 | `tests/`    | Tests                                                 |
 | `assets/`   | Images used in this README                            |
 | `data/`     | Downloaded and generated images (not in git)          |

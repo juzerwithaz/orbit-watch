@@ -64,6 +64,22 @@ max_nodata = 0.05         # skip a patch if more than 5 % of it had no clear loo
 months = ["2024-03", "2024-08"]  # a wetter, browner month and a drier, greener month
 out_dir = "data/patches"
 
+[classes]
+# Label codes stored in the label files. 0 = not labelled: training ignores those pixels.
+0 = "unlabelled"
+1 = "water"
+2 = "sand / bare soil"
+3 = "built-up"
+4 = "other"  # plants, trees, fields, wetland reeds, anything else
+
+[labeling]
+# How many places (locations) to label per lake. Each place is labelled in both months,
+# so 25 places x 2 months x 4 lakes = ~200 squares.
+locations_per_lake = 25
+# Mix of squares to pick, by rough water share (MNDWI > 0). Shorelines matter most.
+mix = { some_water = 0.6, no_water = 0.25, mostly_water = 0.15 }
+seed = 42  # fixed random seed: the same squares are picked every time
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"

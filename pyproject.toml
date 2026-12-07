@@ -13,6 +13,7 @@ dependencies = [
     "scipy>=1.17.1",              # grows the cloud mask (dilation) (step 4)
     "rioxarray>=0.19.0",          # writes xarray grids as (Cloud-Optimized) GeoTIFFs (step 5)
     "matplotlib>=3.11.2",         # draws the monthly overview grid (step 6)
+    "geopandas>=1.2.1",           # reads/writes label shapes (GeoPackage) (labelling)
 ]
 
 [tool.uv]
