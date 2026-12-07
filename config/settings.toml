@@ -80,6 +80,13 @@ locations_per_lake = 25
 mix = { some_water = 0.6, no_water = 0.25, mostly_water = 0.15 }
 seed = 42  # fixed random seed: the same squares are picked every time
 
+[worldcover]
+# ESA WorldCover: free 10 m land-cover map of the world, made from 2021 Sentinel data.
+# Used only for the "built-up" class when pre-drawing labels.
+collection = "esa-worldcover"
+year = "2021"
+out_dir = "data/worldcover"
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"
