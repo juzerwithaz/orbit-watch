@@ -14,6 +14,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 from rasterio.features import rasterize
+from shapely import make_valid
 
 from labeling.prepare_labels import LABELS_DIR, layer_name
 from pipeline.config import ROOT, load_settings
@@ -24,8 +25,11 @@ OTHER, UNLABELLED = 4, 0
 def burn(shapes_gdf: gpd.GeoDataFrame, transform, size: int, nodata: np.ndarray) -> np.ndarray:
     """Shapes -> (size, size) uint8 label array."""
     shapes_gdf = shapes_gdf.sort_index()  # drawing order: later shapes overwrite earlier ones
-    pairs = [(geom, int(cls)) for geom, cls in zip(shapes_gdf.geometry, shapes_gdf["class"])
-             if geom is not None and not geom.is_empty]
+    # Hand-drawn shapes sometimes cross over themselves ("bow-tie" outlines), which makes
+    # them invalid. make_valid() splits them into proper pieces covering the same area.
+    pairs = [(make_valid(geom), int(cls))
+             for geom, cls in zip(shapes_gdf.geometry, shapes_gdf["class"])
+             if geom is not None and not geom.is_empty and cls is not None]
     # A pixel gets a shape's class if the pixel's CENTRE is inside the shape.
     labels = rasterize(pairs, out_shape=(size, size), transform=transform, fill=OTHER,
                        dtype="uint8") if pairs else np.full((size, size), OTHER, np.uint8)

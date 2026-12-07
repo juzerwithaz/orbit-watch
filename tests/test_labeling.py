@@ -32,6 +32,15 @@ def test_last_drawn_shape_wins():
     assert labels[0, 0] == 3 and labels[3, 3] == 1
 
 
+def test_self_crossing_shape_is_repaired():
+    from shapely.geometry import Polygon
+    # A "bow-tie": corners clicked out of order, so the outline crosses itself.
+    bowtie = Polygon([(0, 40), (40, 0), (40, 40), (0, 0)])
+    assert not bowtie.is_valid
+    labels = burn(gpd.GeoDataFrame({"class": [1]}, geometry=[bowtie]), T, 4, NO_NODATA)
+    assert (labels == 1).sum() > 0  # still burned in, not silently dropped
+
+
 def test_no_satellite_data_is_unlabelled():
     nodata = NO_NODATA.copy()
     nodata[3, 3] = True
