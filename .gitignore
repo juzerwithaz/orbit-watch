@@ -19,3 +19,7 @@ Thumbs.db
 
 # Personal study notes, kept locally only
 docs/
+
+# Temporary files QGIS/SQLite create while a GeoPackage is open
+*.gpkg-shm
+*.gpkg-wal

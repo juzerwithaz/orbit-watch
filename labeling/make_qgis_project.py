@@ -107,6 +107,9 @@ def build(lake: str) -> Path:
     squares = QgsVectorLayer(f"{gpkg}|layername=squares", "squares", "ogr")
     style_squares(squares)
     project.addMapLayer(squares)
+    # Lock it: the squares are a guide, not something to draw on. Prevents drawing labels
+    # into the wrong layer by accident.
+    squares.setReadOnly(True)
 
     # Snap new corners to existing shape corners within 10 screen pixels: shared borders
     # line up without gaps.
