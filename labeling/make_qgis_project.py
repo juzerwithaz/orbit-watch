@@ -82,11 +82,14 @@ def style_squares(layer: QgsVectorLayer) -> None:
     layer.setLabelsEnabled(True)
 
 
-def build(lake: str) -> Path:
+def build(label_set: str) -> Path:
+    """label_set = a lake ("puzhal") or a lake's from-scratch set ("puzhal_scratch"): same images,
+    different label file."""
+    lake = label_set.removesuffix("_scratch")
     project = QgsProject.instance()
     project.clear()
     project.setCrs(QgsCoordinateReferenceSystem("EPSG:32644"))
-    gpkg = ROOT / "labels" / f"{lake}.gpkg"
+    gpkg = ROOT / "labels" / f"{label_set}.gpkg"
     root = project.layerTreeRoot()
 
     # Added bottom-first; each addMapLayer puts the layer on top.
@@ -101,8 +104,8 @@ def build(lake: str) -> Path:
         project.addMapLayer(layer)
         root.findLayer(layer.id()).setItemVisibilityChecked(False)
     for month in reversed(MONTHS):
-        name = "labels_" + month.replace("-", "_")
-        layer = QgsVectorLayer(f"{gpkg}|layername={name}", name, "ogr")
+        layer_id = "labels_" + month.replace("-", "_")
+        layer = QgsVectorLayer(f"{gpkg}|layername={layer_id}", layer_id, "ogr")
         style_labels(layer)
         project.addMapLayer(layer)
         root.findLayer(layer.id()).setItemVisibilityChecked(month == MONTHS[0])
@@ -125,7 +128,7 @@ def build(lake: str) -> Path:
 
     project.viewSettings().setDefaultViewExtent(
         QgsReferencedRectangle(squares.extent(), squares.crs()))
-    out = ROOT / "labels" / f"{lake}.qgz"
+    out = ROOT / "labels" / f"{label_set}.qgz"
     project.setFilePathStorage(Qgis.FilePathType.Relative)  # works wherever the repo lives
     project.write(str(out))
     return out

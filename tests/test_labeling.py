@@ -99,3 +99,12 @@ def test_shape_without_class_is_skipped():
     shapes = gpd.GeoDataFrame({"class": [1, None]}, geometry=[box(0, 0, 40, 40), box(0, 20, 20, 40)])
     labels = burn(shapes, T, 4, NO_NODATA)
     assert (labels == 1).all()
+
+
+def test_scratch_pick_follows_mix_and_is_repeatable():
+    from labeling.prepare_scratch import pick
+    places = {f"p{i}": k for i, k in enumerate(["some_water"] * 5 + ["no_water"] * 5 + ["mostly_water"] * 2)}
+    chosen = pick(places, {"some_water": 3, "no_water": 2, "mostly_water": 1}, seed=1)
+    kinds = [places[c] for c in chosen]
+    assert kinds.count("some_water") == 3 and kinds.count("no_water") == 2 and len(set(chosen)) == 6
+    assert chosen == pick(places, {"some_water": 3, "no_water": 2, "mostly_water": 1}, seed=1)

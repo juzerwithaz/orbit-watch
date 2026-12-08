@@ -70,3 +70,19 @@ This makes one label image per done square in `data/labels/masks/`.
 - `labels/<lake>.qgz`: the QGIS project for that lake.
 - `labels/queue.csv`: the squares, in order. Status: `todo` (check by hand), `done`
   (checked), `auto` (training lake, automatic labels used as they are).
+
+## From-scratch test squares (fair test)
+
+The main Puzhal labels started from the automatic shapes, so they lean towards the rules.
+12 squares (6 places x 2 months) are drawn **from scratch** on empty layers, so neither the
+rules nor the model gets a head start.
+
+- Open `labels/puzhal_scratch.qgz`. The label layers are empty: no automatic shapes.
+- Don't open the other Puzhal project while drawing, and don't copy from memory: label what
+  the Sentinel-2 image of that month shows (Google for telling roofs from bare ground).
+- Draw water, sand / bare soil and built-up; leave plants undrawn (= other).
+- Progress and marking done:
+  ```powershell
+  uv run python -m labeling.progress --scratch
+  uv run python -m labeling.progress --scratch --done puzhal_2024-03_r3_c1
+  ```
