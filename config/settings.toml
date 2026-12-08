@@ -105,6 +105,13 @@ val_fraction = 0.15
 seed = 42
 out_dir = "data/model"
 
+[train]
+epochs = 60          # passes over all training squares
+batch_size = 16      # squares per step
+learning_rate = 0.001
+base_channels = 32   # width of the U-Net's first level (doubles at each level down)
+seed = 42
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"
