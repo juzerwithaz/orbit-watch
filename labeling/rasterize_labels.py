@@ -25,11 +25,13 @@ OTHER, UNLABELLED = 4, 0
 def burn(shapes_gdf: gpd.GeoDataFrame, transform, size: int, nodata: np.ndarray) -> np.ndarray:
     """Shapes -> (size, size) uint8 label array."""
     shapes_gdf = shapes_gdf.sort_index()  # drawing order: later shapes overwrite earlier ones
+    # A shape saved without picking a class has class = empty (NaN): skip it, it says nothing.
+    shapes_gdf = shapes_gdf[shapes_gdf["class"].notna()]
     # Hand-drawn shapes sometimes cross over themselves ("bow-tie" outlines), which makes
     # them invalid. make_valid() splits them into proper pieces covering the same area.
     pairs = [(make_valid(geom), int(cls))
              for geom, cls in zip(shapes_gdf.geometry, shapes_gdf["class"])
-             if geom is not None and not geom.is_empty and cls is not None]
+             if geom is not None and not geom.is_empty]
     # A pixel gets a shape's class if the pixel's CENTRE is inside the shape.
     labels = rasterize(pairs, out_shape=(size, size), transform=transform, fill=OTHER,
                        dtype="uint8") if pairs else np.full((size, size), OTHER, np.uint8)
@@ -50,6 +52,9 @@ def main() -> None:
         if key not in cache:
             cache[key] = gpd.read_file(LABELS_DIR / f"{q['lake']}.gpkg",
                                        layer=layer_name(q["month"]))
+            if (n := cache[key]["class"].isna().sum()):
+                print(f"Warning: {n} shape(s) with no class in {q['lake']} "
+                      f"{q['month']}, skipped. Pick a class for them in QGIS.")
         image = ROOT / settings["patches"]["out_dir"] / q["split"] / q["lake"] / \
             f"{q['patch_id']}.tif"
         with rasterio.open(image) as src:
