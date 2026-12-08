@@ -98,6 +98,13 @@ bare_min_red = 0.08        # and at least this bright in red (dark wet mud doesn
 min_bare_pixels = 5        # drop bare-soil blobs smaller than this (single bright roofs)
 out_dir = "data/labels/auto"
 
+[model]
+# Share of training PLACES (both months together) held aside for validation: checked during
+# training to see if the model is really improving, never trained on.
+val_fraction = 0.15
+seed = 42
+out_dir = "data/model"
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"
