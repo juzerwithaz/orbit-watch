@@ -14,3 +14,14 @@ def mndwi(green: np.ndarray, swir: np.ndarray) -> np.ndarray:
     """
     with np.errstate(divide="ignore", invalid="ignore"):  # 0/0 -> NaN, that's fine
         return (green - swir) / (green + swir)
+
+
+def ndvi(red: np.ndarray, nir: np.ndarray) -> np.ndarray:
+    """Normalised Difference Vegetation Index = (NIR - Red) / (NIR + Red).
+
+    Use B04 (red) and B08 (near infrared). Healthy plants absorb red light (for
+    photosynthesis) and strongly reflect near infrared -> NDVI high (0.4+).
+    Bare soil, sand and roofs -> low (around 0.1-0.2). Water -> below 0.
+    """
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return (nir - red) / (nir + red)

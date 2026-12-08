@@ -87,6 +87,17 @@ collection = "esa-worldcover"
 year = "2021"
 out_dir = "data/worldcover"
 
+[auto_labels]
+# Rules that draw "weak" training labels automatically. First matching rule wins:
+#   no data -> 0, MNDWI > water_mndwi -> 1 water, WorldCover built-up -> 3,
+#   NDVI < bare_max_ndvi and red > bare_min_red (and not wet) -> 2 bare, else 4 other.
+water_mndwi = 0.0          # same rule as our baseline
+worldcover_builtup = 50    # WorldCover's code for built-up
+bare_max_ndvi = 0.25       # fewer plants than this
+bare_min_red = 0.08        # and at least this bright in red (dark wet mud doesn't count)
+min_bare_pixels = 5        # drop bare-soil blobs smaller than this (single bright roofs)
+out_dir = "data/labels/auto"
+
 [search]
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"

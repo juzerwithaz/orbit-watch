@@ -56,3 +56,33 @@ def test_progress_marks_and_reports_unknown_ids():
 
 def test_water_buckets():
     assert [bucket(0.0), bucket(0.2), bucket(0.7)] == ["no_water", "some_water", "mostly_water"]
+
+
+def _bands(green, red, nir, swir):
+    """(6, 1, 1) reflectance stack: B02 B03 B04 B08 B11 B12."""
+    return np.array([0.05, green, red, nir, swir, swir], float).reshape(6, 1, 1)
+
+
+AUTO = {"water_mndwi": 0.0, "worldcover_builtup": 50, "bare_max_ndvi": 0.25,
+        "bare_min_red": 0.08, "min_bare_pixels": 1}
+
+
+def test_auto_label_rules_in_order():
+    from labeling.auto_labels import BARE, BUILT, OTHER, WATER, auto_label
+    water = _bands(green=0.08, red=0.05, nir=0.03, swir=0.02)
+    sand = _bands(green=0.15, red=0.18, nir=0.22, swir=0.30)
+    plants = _bands(green=0.08, red=0.04, nir=0.35, swir=0.18)
+    wc_field, wc_town = np.array([[40]]), np.array([[50]])
+    assert auto_label(water, wc_town, AUTO)[0, 0] == WATER   # this month's water beats the 2021 map
+    assert auto_label(sand, wc_town, AUTO)[0, 0] == BUILT    # bright roofs are not sand
+    assert auto_label(sand, wc_field, AUTO)[0, 0] == BARE
+    assert auto_label(plants, wc_field, AUTO)[0, 0] == OTHER
+
+
+def test_small_blobs_are_dropped():
+    from labeling.auto_labels import drop_small
+    m = np.zeros((6, 6), bool)
+    m[0, 0] = True          # lone pixel
+    m[3:6, 3:6] = True      # 9-pixel blob
+    kept = drop_small(m, 5)
+    assert not kept[0, 0] and kept[3:6, 3:6].all()
