@@ -26,8 +26,10 @@ from qgis.PyQt.QtGui import QColor
 ROOT = Path(__file__).resolve().parent.parent
 MONTHS = ["2024-03", "2024-08"]
 LAKES = ["chembarambakkam", "pallikaranai", "porur", "puzhal"]
+# 4 "other" is what undrawn means; it's in the list so you can paint it OVER wrong
+# auto shapes (the last-drawn shape wins) instead of deleting scraps one by one.
 CLASSES = {1: ("water", "#257de0"), 2: ("sand / bare soil", "#f2a600"),
-           3: ("built-up", "#ec4647")}
+           3: ("built-up", "#ec4647"), 4: ("other (paint over mistakes)", "#9aa394")}
 GOOGLE = ("type=xyz&zmin=0&zmax=20&url="
           "https://mt1.google.com/vt/lyrs%3Ds%26x%3D%7Bx%7D%26y%3D%7By%7D%26z%3D%7Bz%7D")
 ESRI = ("type=xyz&zmin=0&zmax=19&url=https://server.arcgisonline.com/ArcGIS/rest/services/"

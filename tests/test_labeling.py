@@ -86,3 +86,10 @@ def test_small_blobs_are_dropped():
     m[3:6, 3:6] = True      # 9-pixel blob
     kept = drop_small(m, 5)
     assert not kept[0, 0] and kept[3:6, 3:6].all()
+
+
+def test_other_painted_over_wrong_sand():
+    # auto sand everywhere, then a hand-drawn "4 other" over the top-left 2x2
+    shapes = gpd.GeoDataFrame({"class": [2, 4]}, geometry=[box(0, 0, 40, 40), box(0, 20, 20, 40)])
+    labels = burn(shapes, T, 4, NO_NODATA)
+    assert (labels[:2, :2] == OTHER).all() and labels[3, 3] == 2

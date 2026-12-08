@@ -41,11 +41,13 @@ def main() -> None:
     for pid in missing:
         print(f"Not in the queue: {pid}")
 
-    done = Counter((q["split"]) for q in queue if q["status"] == "done")
-    total = Counter(q["split"] for q in queue)
+    # status: todo = needs checking by hand, done = checked by hand,
+    # auto = uses the automatic labels as they are (training lakes).
     for split in ("train", "test"):
-        print(f"{split}: {done[split]} / {total[split]} done")
-    todo = [q for q in queue if q["status"] != "done"][:5]
+        counts = Counter(q["status"] for q in queue if q["split"] == split)
+        print(f"{split}: {counts['done']} checked by hand, {counts['todo']} to do, "
+              f"{counts['auto']} automatic")
+    todo = [q for q in queue if q["status"] == "todo"][:5]
     if todo:
         print("Next:", *(f"  {q['order']:>3}  {q['patch_id']}" for q in todo), sep="\n")
 

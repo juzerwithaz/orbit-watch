@@ -1,8 +1,9 @@
 # Labelling guide
 
-You label 200 squares of 128 x 128 pixels (1.28 km each): 25 places per lake, each in
-March and August 2024. Each place needs about 3-5 minutes. The queue mixes lakes, so if you
-stop early you still have a balanced set.
+Training lakes are labelled **automatically** by rules (`labeling/auto_labels.py`): no hand
+work. Only the **test lake, Puzhal**, is checked by hand: 25 places x 2 months = 50 squares
+of 128 x 128 pixels (1.28 km each), each already filled with the automatic shapes. You only
+fix what's wrong: about 3-5 minutes per square.
 
 ## The classes
 
@@ -11,7 +12,7 @@ stop early you still have a balanced set.
 | 1 | water | open water: lake, pond, river, canal, flooded ground | blue |
 | 2 | sand / bare soil | exposed lake bed, mud, dry earth, sand, quarries, cleared land | yellow |
 | 3 | built-up | buildings, roofs, roads, paved yards, landfill | red |
-| 4 | other | plants, trees, fields, grass, reeds, water hyacinth: **anything you don't draw** | (none) |
+| 4 | other | plants, trees, fields, grass, reeds, water hyacinth: **anything you don't draw** | grey (only where you paint over mistakes) |
 
 Rules of thumb:
 - **Label what the 10 m pixel mostly is.** Don't chase details smaller than a pixel.
@@ -33,21 +34,24 @@ Rules of thumb:
    ```powershell
    uv run python -m labeling.progress
    ```
-   e.g. `1  chembarambakkam_2024-03_r2_c2` = the square marked **r2_c2** in the
-   Chembarambakkam project, **March** layer.
+   e.g. `7  puzhal_2024-03_r1_c5` = the square marked **r1_c5** in the
+   Puzhal project, **March** layer.
 2. In QGIS, zoom to the yellow square with that label. Turn on the layer for that month
    (`labels_2024_03` for March) and turn the other month's labels off.
 3. Select that labels layer and click the **pencil** (Toggle Editing).
-4. **Fix the pre-drawn water** (blue): it comes from the simple water map, so it has
-   mistakes. Delete shapes on roofs or shadows (*Select Features*, then Delete). Reshape
-   bad edges with the *Vertex Tool*.
-5. **Draw what's missing**: *Add Polygon Feature*, click corners, right-click to finish, and
-   pick the class in the dropdown. Draw sand/bare soil and built-up areas; skip plants.
-   Shapes may overlap: what you drew last wins.
+4. **Look, don't chase scraps.** Compare the coloured shapes with the Sentinel-2 image of
+   that month. Ignore small scraps that are roughly right; fix whole areas that are wrong.
+5. **Paint over mistakes**: *Add Polygon Feature*, draw one shape around the wrong area,
+   right-click to finish, and pick the right class. What you draw last wins, so:
+   - green field shown as sand -> paint **4 other** over it;
+   - village missed or patchy -> paint **3 built-up** over it;
+   - industrial yard shown as sand -> paint **3 built-up**;
+   - reeds/plants shown as water -> paint **4 other**.
+   Deleting a single big wrong shape (*Select Features*, Delete) is fine too.
 6. Only what's **inside the yellow square** counts. Shapes can stick out a bit; that's fine.
 7. Save edits (pencil again, then *Save*). Mark it done:
    ```powershell
-   uv run python -m labeling.progress --done chembarambakkam_2024-03_r2_c2
+   uv run python -m labeling.progress --done puzhal_2024-03_r1_c5
    ```
 8. The next item is usually the same place in August: switch to `labels_2024_08` and the
    Sentinel-2 2024-08 layer. Most shapes look similar, but water edges and fields change.
@@ -64,4 +68,5 @@ This makes one label image per done square in `data/labels/masks/`.
 
 - `labels/<lake>.gpkg`: your shapes (committed to git: back up by committing often).
 - `labels/<lake>.qgz`: the QGIS project for that lake.
-- `labels/queue.csv`: the 200 squares, in order, with todo/done.
+- `labels/queue.csv`: the squares, in order. Status: `todo` (check by hand), `done`
+  (checked), `auto` (training lake, automatic labels used as they are).
