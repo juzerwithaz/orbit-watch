@@ -6,8 +6,11 @@ and set pixels with no satellite data to 0 "unlabelled". Writes one GeoTIFF per 
 data/labels/masks/<patch_id>.tif, on exactly the same grid as the image square.
 
 Run:  uv run python -m labeling.rasterize_labels
+      uv run python -m labeling.rasterize_labels --scratch   (the from-scratch test squares:
+      labels/queue_scratch.csv + labels/<lake>_scratch.gpkg -> data/labels/masks_scratch)
 """
 
+import argparse
 import csv
 
 import geopandas as gpd
@@ -40,17 +43,21 @@ def burn(shapes_gdf: gpd.GeoDataFrame, transform, size: int, nodata: np.ndarray)
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scratch", action="store_true", help="the from-scratch test squares")
+    args = parser.parse_args()
+    suffix = "_scratch" if args.scratch else ""
     settings = load_settings()
-    with open(LABELS_DIR / "queue.csv") as f:
+    with open(LABELS_DIR / f"queue{suffix}.csv") as f:
         done = [q for q in csv.DictReader(f) if q["status"] == "done"]
-    out_dir = ROOT / "data" / "labels" / "masks"
+    out_dir = ROOT / "data" / "labels" / f"masks{suffix}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     cache = {}
     for q in done:
         key = (q["lake"], q["month"])
         if key not in cache:
-            cache[key] = gpd.read_file(LABELS_DIR / f"{q['lake']}.gpkg",
+            cache[key] = gpd.read_file(LABELS_DIR / f"{q['lake']}{suffix}.gpkg",
                                        layer=layer_name(q["month"]))
             if (n := cache[key]["class"].isna().sum()):
                 print(f"Warning: {n} shape(s) with no class in {q['lake']} "

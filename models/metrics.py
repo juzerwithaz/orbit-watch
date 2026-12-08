@@ -23,6 +23,14 @@ CLASS_NAMES = {1: "water", 2: "sand / bare soil", 3: "built-up", 4: "other"}
 IGNORE = 0
 N_CLASSES = 5  # codes 0..4
 
+# Coarser ways to score, by joining classes. Used when a class wasn't drawn the same way by
+# everyone (e.g. "built-up" drawn as whole neighbourhoods vs just roofs): joining it with
+# "other" stops that definition gap counting as mistakes. Codes -> new class name.
+GROUPINGS = {
+    "water_vs_rest": {"water": [1], "not water": [2, 3, 4]},
+    "land_merged": {"water": [1], "sand / bare soil": [2], "land (built-up + other)": [3, 4]},
+}
+
 
 def confusion_matrix(truth: np.ndarray, pred: np.ndarray) -> np.ndarray:
     """(5, 5) table of pixel counts, rows = truth, columns = prediction. Ignores truth 0."""
@@ -33,11 +41,26 @@ def confusion_matrix(truth: np.ndarray, pred: np.ndarray) -> np.ndarray:
                                                                             N_CLASSES)
 
 
-def scores(cm: np.ndarray) -> dict:
-    """Per-class precision, recall, F1, IoU, plus their averages and overall accuracy."""
+def merge(cm: np.ndarray, groups: dict[str, list[int]]) -> tuple[np.ndarray, dict]:
+    """Join classes: add up their rows and columns. Returns the smaller matrix (code 0 still
+    'ignore') and its class names, ready for scores(cm, names)."""
+    old_to_new = np.zeros(N_CLASSES, int)  # code 0 stays 0
+    for new, codes in enumerate(groups.values(), 1):
+        old_to_new[codes] = new
+    n = len(groups) + 1
+    out = np.zeros((n, n), cm.dtype)
+    np.add.at(out, (old_to_new[:, None], old_to_new[None, :]), cm)
+    return out, dict(enumerate(groups, 1))
+
+
+def scores(cm: np.ndarray, names: dict = CLASS_NAMES) -> dict:
+    """Per-class precision, recall, F1, IoU, plus their averages and overall accuracy.
+    Code 0 (row/column 0) is ignored."""
+    cm = cm.copy()
+    cm[0, :] = 0  # truth "unlabelled": not scored
     out = {}
     with np.errstate(divide="ignore", invalid="ignore"):  # a class never seen -> NaN
-        for c, name in CLASS_NAMES.items():
+        for c, name in names.items():
             tp = cm[c, c]
             fp = cm[:, c].sum() - tp
             fn = cm[c, :].sum() - tp
@@ -50,18 +73,19 @@ def scores(cm: np.ndarray) -> dict:
             }
     # Mean over classes: every class counts the same, however rare. Accuracy (share of all
     # pixels right) would let a big easy class like "other" hide a bad rare class.
-    out["mean_iou"] = float(np.nanmean([out[n]["iou"] for n in CLASS_NAMES.values()]))
-    out["mean_f1"] = float(np.nanmean([out[n]["f1"] for n in CLASS_NAMES.values()]))
+    out["mean_iou"] = float(np.nanmean([out[n]["iou"] for n in names.values()]))
+    out["mean_f1"] = float(np.nanmean([out[n]["f1"] for n in names.values()]))
     out["accuracy"] = float(np.trace(cm) / cm.sum())
     return out
 
 
-def report(s: dict) -> str:
+def report(s: dict, names: dict = CLASS_NAMES) -> str:
     """Scores as a small text table."""
-    lines = [f"{'class':<18}{'precision':>10}{'recall':>8}{'F1':>7}{'IoU':>7}{'pixels':>9}"]
-    for name in CLASS_NAMES.values():
+    w = max(18, *(len(n) + 2 for n in names.values()))
+    lines = [f"{'class':<{w}}{'precision':>10}{'recall':>8}{'F1':>7}{'IoU':>7}{'pixels':>9}"]
+    for name in names.values():
         r = s[name]
-        lines.append(f"{name:<18}{r['precision']:>10.2f}{r['recall']:>8.2f}{r['f1']:>7.2f}"
+        lines.append(f"{name:<{w}}{r['precision']:>10.2f}{r['recall']:>8.2f}{r['f1']:>7.2f}"
                      f"{r['iou']:>7.2f}{r['pixels']:>9}")
     lines.append(f"mean IoU {s['mean_iou']:.3f}   mean F1 {s['mean_f1']:.3f}   "
                  f"pixel accuracy {s['accuracy']:.3f}")

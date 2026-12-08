@@ -36,3 +36,15 @@ def test_scores_match_hand_calculation():
 def test_perfect_prediction():
     s = scores(confusion_matrix(TRUTH, TRUTH))
     assert s["mean_iou"] == 1 and s["accuracy"] == 1
+
+
+def test_merge_joins_rows_and_columns():
+    from models.metrics import merge
+    cm = np.zeros((5, 5), int)
+    cm[3, 4] = 10   # truth built-up, predicted other: a mistake with 4 classes...
+    cm[1, 1] = 5
+    merged, names = merge(cm, {"water": [1], "land": [2, 3, 4]})
+    assert names == {1: "water", 2: "land"}
+    assert merged[2, 2] == 10 and merged[1, 1] == 5  # ...but right once they're joined
+    s = scores(merged, names)
+    assert s["land"]["iou"] == 1.0 and s["accuracy"] == 1.0
