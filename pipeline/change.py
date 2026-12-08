@@ -126,9 +126,15 @@ def main() -> None:
     settings = load_settings()
     parser = argparse.ArgumentParser()
     add_lake_arg(parser, settings)
-    args = parser.parse_args()
-    cfg, threshold = settings["change"], settings["baseline"]["fixed_threshold"]
-    comp_dir, out_dir = lake_dir(settings, "composite", args.lake), lake_dir(settings, "change", args.lake)
+    run_change(settings, parser.parse_args().lake)
+
+
+def run_change(settings: dict, lake: str, before: list[str] | None = None,
+               after: list[str] | None = None) -> dict:
+    """Change for one lake; before/after = lists of years (default: from settings)."""
+    cfg = settings["change"] | {k: v for k, v in (("before", before), ("after", after)) if v}
+    threshold = settings["baseline"]["fixed_threshold"]
+    comp_dir, out_dir = lake_dir(settings, "composite", lake), lake_dir(settings, "change", lake)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     freqs, used = {}, {}
@@ -148,7 +154,7 @@ def main() -> None:
         dst.write(change, 1)
 
     hectares = 100 / 10_000  # one 10 m pixel = 100 m2 = 0.01 ha
-    summary = {"lake": args.lake, "before": cfg["before"], "after": cfg["after"],
+    summary = {"lake": lake, "before": cfg["before"], "after": cfg["after"],
                "months_used": used,
                "hectares": {n: round(float((change == c).sum() * hectares), 1)
                             for c, n in CHANGE_NAMES.items()}}
@@ -161,6 +167,7 @@ def main() -> None:
     for name, ha in summary["hectares"].items():
         print(f"  {name:<20}{ha:>10.1f} ha")
     print(f"Saved in {out_dir.relative_to(ROOT)}")
+    return summary
 
 
 if __name__ == "__main__":

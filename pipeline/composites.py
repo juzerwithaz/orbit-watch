@@ -95,16 +95,12 @@ def write_summary(path, rows: list[dict]) -> None:
         writer.writerows(merged[m] for m in sorted(merged))
 
 
-def main() -> None:
-    settings = load_settings()
-    parser = argparse.ArgumentParser()
-    add_lake_arg(parser, settings)
-    parser.add_argument("--start", default=settings["search"]["start"], help="YYYY-MM-DD")
-    parser.add_argument("--end", default=settings["search"]["end"], help="YYYY-MM-DD")
-    args = parser.parse_args()
-
-    aoi = load_aoi(settings, args.lake)
-    out_dir = lake_dir(settings, "composite", args.lake)
+def build_composites(settings: dict, lake: str, start: str, end: str,
+                     skip_existing: bool = False) -> int:
+    """Build (and save) every month between start and end. skip_existing: leave months that
+    already have a file alone, so a re-run only downloads what's missing. Returns months built."""
+    aoi = load_aoi(settings, lake)
+    out_dir = lake_dir(settings, "composite", lake)
     min_valid = settings["composite"]["min_valid_fraction"]
 
     # GDAL (the library under rasterio) reads the files over HTTP. cloud_defaults turns on
@@ -113,12 +109,14 @@ def main() -> None:
     odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3)
 
     by_month = defaultdict(list)
-    for it in find_items(settings, aoi, f"{args.start}/{args.end}", sign=False):
+    for it in find_items(settings, aoi, f"{start}/{end}", sign=False):
         by_month[f"{it.datetime:%Y-%m}"].append(it)
 
     rows = []
     print(f"{'month':<9}{'dates':>6}{'valid %':>9}{'clear looks':>13}  flag")
     for month, items in sorted(by_month.items()):
+        if skip_existing and (out_dir / f"{month}.tif").exists():
+            continue
         composite, stats = build_month(items, settings, aoi)
         save_cog(composite, out_dir / f"{month}.tif")
         too_cloudy = stats["valid_fraction"] < min_valid
@@ -126,8 +124,20 @@ def main() -> None:
         print(f"{month:<9}{stats['n_dates']:>6}{100 * stats['valid_fraction']:>9.1f}"
               f"{stats['mean_clear_looks']:>13.1f}  {'TOO CLOUDY' if too_cloudy else ''}")
 
-    write_summary(out_dir / "summary.csv", rows)
-    print(f"\nSaved {len(rows)} composites + summary.csv in {out_dir.relative_to(ROOT)}")
+    if rows:
+        write_summary(out_dir / "summary.csv", rows)
+    print(f"Saved {len(rows)} composites in {out_dir.relative_to(ROOT)}")
+    return len(rows)
+
+
+def main() -> None:
+    settings = load_settings()
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    parser.add_argument("--start", default=settings["search"]["start"], help="YYYY-MM-DD")
+    parser.add_argument("--end", default=settings["search"]["end"], help="YYYY-MM-DD")
+    args = parser.parse_args()
+    build_composites(settings, args.lake, args.start, args.end)
 
 
 if __name__ == "__main__":

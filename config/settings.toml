@@ -3,6 +3,8 @@
 [area]
 # One GeoJSON file per lake in this folder; the file name is the lake's id.
 lakes_dir = "config/lakes"
+# Lakes requested later (any place in the world) go here, not into the code's config.
+requested_dir = "data/lakes"
 # Used when a script is run without --lake.
 default_lake = "chembarambakkam"
 
@@ -15,9 +17,10 @@ url = "https://planetarycomputer.microsoft.com/api/stac/v1"
 collection = "sentinel-2-l2a"
 
 [grid]
-# Map projection for all our rasters: UTM zone 44 North, which covers 78-84 deg E.
-# UTM is in metres, so "10" below really means 10 m pixels.
-crs = "EPSG:32644"
+# Map projection: "auto" = the UTM zone the lake lies in (Chennai: zone 44 North,
+# EPSG:32644). UTM is in metres, so "10" below really means 10 m pixels. Each zone is only
+# accurate within its 6-degree strip, so a lake elsewhere needs its own zone.
+crs = "auto"
 resolution = 10
 
 [bands]
@@ -128,3 +131,7 @@ rarely = 0.25           # water in at most 25 % = "rarely water"
 min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
 min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
 out_dir = "data/change"
+
+[process]
+# Limits for processing a requested lake, so one request can't run for hours.
+max_area_km2 = 400      # e.g. a 20 x 20 km box

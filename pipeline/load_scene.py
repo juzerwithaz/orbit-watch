@@ -14,7 +14,7 @@ import xarray as xr
 from PIL import Image
 from pystac_client import Client
 
-from pipeline.config import ROOT, add_lake_arg, lake_dir, load_aoi, load_settings
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_aoi, load_settings, utm_crs
 
 
 def find_items(settings: dict, aoi: dict, date: str, sign: bool = True) -> list:
@@ -36,7 +36,7 @@ def load_items(items: list, settings: dict, aoi: dict) -> xr.Dataset:
         items,
         bands=settings["bands"]["load"],
         geopolygon=aoi,  # cut out only our box, not the whole 110 km tile
-        crs=settings["grid"]["crs"],
+        crs=utm_crs(aoi) if settings["grid"]["crs"] == "auto" else settings["grid"]["crs"],
         resolution=settings["grid"]["resolution"],  # every band on the same 10 m grid
         # Both tiles (44PLV, 44PMV) from the same pass -> merged into ONE image per day.
         groupby="solar_day",
