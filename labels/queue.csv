@@ -1,6 +1,6 @@
 order,patch_id,lake,month,split,kind,status
-1,chembarambakkam_2024-03_r2_c2,chembarambakkam,2024-03,train,some_water,todo
-2,chembarambakkam_2024-08_r2_c2,chembarambakkam,2024-08,train,some_water,todo
+1,chembarambakkam_2024-03_r2_c2,chembarambakkam,2024-03,train,some_water,done
+2,chembarambakkam_2024-08_r2_c2,chembarambakkam,2024-08,train,some_water,done
 3,pallikaranai_2024-03_r3_c0,pallikaranai,2024-03,train,some_water,todo
 4,pallikaranai_2024-08_r3_c0,pallikaranai,2024-08,train,some_water,todo
 5,porur_2024-03_r4_c5,porur,2024-03,train,no_water,todo
