@@ -116,3 +116,15 @@ seed = 42
 # Date range to search, inclusive. One year for now.
 start = "2024-01-01"
 end = "2024-12-31"
+
+[change]
+# Lasting change in water, by WATER FREQUENCY: for each pixel, the share of clear months it
+# was water (MNDWI above the [baseline] threshold), in an early and a recent period.
+# Comparing whole periods cancels out the seasons (monsoon high, summer low) and one odd month.
+before = ["2019", "2020"]
+after = ["2023", "2024"]
+often = 0.75            # water in at least 75 % of clear months = "usually water"
+rarely = 0.25           # water in at most 25 % = "rarely water"
+min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
+min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
+out_dir = "data/change"

@@ -1,0 +1,167 @@
+"""Lasting change in water between two periods, using WATER FREQUENCY.
+
+For every pixel and every clear month: water or not (MNDWI > threshold, the no-ML rule).
+Water frequency = months it was water / months we could see it, per period (e.g. 2019-2020
+vs 2023-2024). Then, per pixel:
+  lost water  usually water before (>= 75 %), rarely water now (<= 25 %)
+  new water   the reverse
+  permanent   usually water in both periods
+  no lasting change   everything else (dry land, or water that comes and goes with seasons)
+The same idea as the JRC Global Surface Water maps (Pekel et al., 2016, Nature).
+Months flagged "too cloudy" in summary.csv are skipped. Specks under min_pixels are dropped.
+
+Writes data/change/<lake>/: frequency_before.tif, frequency_after.tif, change.tif,
+summary.json and change_map.png.
+
+Run:  uv run python -m pipeline.change [--lake chembarambakkam]
+"""
+
+import argparse
+import csv
+import json
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio
+from matplotlib.colors import ListedColormap
+from matplotlib.patches import Patch
+
+from labeling.auto_labels import drop_small
+from pipeline.config import ROOT, add_lake_arg, lake_dir, load_settings
+from pipeline.indices import mndwi
+
+NODATA, LOST, NEW, PERMANENT, NO_CHANGE = 0, 1, 2, 3, 4
+CHANGE_NAMES = {LOST: "lost water", NEW: "new water", PERMANENT: "permanent water",
+                NO_CHANGE: "no lasting change"}
+# Checked for colour-blind separation. Red = water lost; darker blue = new; lighter = stayed.
+CHANGE_COLOURS = {LOST: "#d6453d", NEW: "#2166c4", PERMANENT: "#5b9bd5"}
+
+
+def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.ndarray:
+    """water, clear: (months, H, W) True/False. Returns (H, W) share of clear months that
+    were water, 0..1; NaN where fewer than min_clear clear months."""
+    seen = clear.sum(0)
+    wet = (water & clear).sum(0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        freq = wet / seen
+    freq[seen < min_clear] = np.nan
+    return freq.astype(np.float32)
+
+
+def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely: float,
+                    min_pixels: int) -> np.ndarray:
+    """Two frequency maps -> (H, W) uint8 change codes (see CHANGE_NAMES; 0 = no data)."""
+    out = np.full(before.shape, NO_CHANGE, np.uint8)
+    with np.errstate(invalid="ignore"):  # NaN compares as False: handled below
+        out[(before >= often) & (after >= often)] = PERMANENT
+        lost = drop_small((before >= often) & (after <= rarely), min_pixels)
+        new = drop_small((before <= rarely) & (after >= often), min_pixels)
+    out[lost], out[new] = LOST, NEW
+    out[np.isnan(before) | np.isnan(after)] = NODATA
+    return out
+
+
+def load_period(folder, years: list[str], threshold: float) -> tuple[np.ndarray, np.ndarray,
+                                                                     list[str], dict]:
+    """Water and clear stacks for every usable month in the given years."""
+    with open(folder / "summary.csv") as f:
+        cloudy = {r["month"] for r in csv.DictReader(f) if r["too_cloudy"] == "True"}
+    months = sorted(p.stem for p in folder.glob("*.tif") if p.stem[:4] in years)
+    used = [m for m in months if m not in cloudy]
+    water, clear, profile = [], [], None
+    for m in used:
+        with rasterio.open(folder / f"{m}.tif") as src:
+            green, swir = src.read(2), src.read(5)  # B03, B11
+            if profile is None:
+                profile = src.profile
+            elif src.shape != (profile["height"], profile["width"]):
+                raise ValueError(f"{m}.tif is on a different grid from the other months")
+        ok = np.isfinite(green) & np.isfinite(swir)
+        clear.append(ok)
+        water.append(ok & (mndwi(green, swir) > threshold))
+    if not used:
+        raise SystemExit(f"No usable months for {years} in {folder}: download them first.")
+    return np.stack(water), np.stack(clear), used, profile
+
+
+def grey_background(path) -> np.ndarray:
+    """True-colour image as soft grey, so the coloured change stands out on top of it."""
+    with rasterio.open(path) as src:
+        rgb = np.stack([src.read(b) for b in (3, 2, 1)], -1)  # B04 B03 B02
+    grey = np.nan_to_num(np.clip(rgb.mean(-1) / 0.25, 0, 1), nan=1.0)
+    return 0.35 + 0.6 * grey  # lighten: the background is context, not the message
+
+
+def plot_change(freqs: dict, change: np.ndarray, background: np.ndarray, summary: dict,
+                out) -> None:
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5.6))
+    for ax, period in zip(axes[:2], ("before", "after")):
+        im = ax.imshow(freqs[period], cmap="Blues", vmin=0, vmax=1, interpolation="nearest")
+        ax.set_title(f"Water frequency {'-'.join(summary[period])}\n"
+                     "share of clear months each pixel was water", loc="left", fontsize=11)
+    fig.colorbar(im, ax=axes[:2], fraction=0.025, pad=0.02, format=lambda v, _: f"{v:.0%}")
+
+    ax = axes[2]
+    ax.imshow(background, cmap="gray", vmin=0, vmax=1, interpolation="nearest")
+    rgba = np.zeros(change.shape + (4,))
+    for code, colour in CHANGE_COLOURS.items():
+        rgba[change == code] = matplotlib.colors.to_rgba(colour)
+    ax.imshow(rgba, interpolation="nearest")
+    ha = summary["hectares"]
+    ax.legend(handles=[Patch(color=CHANGE_COLOURS[c], label=f"{CHANGE_NAMES[c]}  {ha[CHANGE_NAMES[c]]:,.0f} ha")
+                       for c in (LOST, NEW, PERMANENT)],
+              loc="lower left", frameon=True, framealpha=0.9, fontsize=9)
+    ax.set_title(f"Detected lasting change\n{'-'.join(summary['before'])} vs "
+                 f"{'-'.join(summary['after'])}", loc="left", fontsize=11)
+    for a in axes:
+        a.set_xticks([]), a.set_yticks([])
+    fig.savefig(out, dpi=110, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main() -> None:
+    settings = load_settings()
+    parser = argparse.ArgumentParser()
+    add_lake_arg(parser, settings)
+    args = parser.parse_args()
+    cfg, threshold = settings["change"], settings["baseline"]["fixed_threshold"]
+    comp_dir, out_dir = lake_dir(settings, "composite", args.lake), lake_dir(settings, "change", args.lake)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    freqs, used = {}, {}
+    for period in ("before", "after"):
+        water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold)
+        freqs[period] = water_frequency(water, clear, cfg["min_clear_months"])
+        print(f"{period}: {len(used[period])} clear months used ({', '.join(cfg[period])})")
+    change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
+                             cfg["min_pixels"])
+
+    base = profile | {"count": 1, "driver": "GTiff", "compress": "deflate"}
+    for period, freq in freqs.items():
+        with rasterio.open(out_dir / f"frequency_{period}.tif", "w",
+                           **base | {"dtype": "float32", "nodata": np.nan}) as dst:
+            dst.write(freq, 1)
+    with rasterio.open(out_dir / "change.tif", "w", **base | {"dtype": "uint8", "nodata": 0}) as dst:
+        dst.write(change, 1)
+
+    hectares = 100 / 10_000  # one 10 m pixel = 100 m2 = 0.01 ha
+    summary = {"lake": args.lake, "before": cfg["before"], "after": cfg["after"],
+               "months_used": used,
+               "hectares": {n: round(float((change == c).sum() * hectares), 1)
+                            for c, n in CHANGE_NAMES.items()}}
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    # Background: the clearest recent month.
+    clearest = max(used["after"], key=lambda m: np.isfinite(
+        rasterio.open(comp_dir / f"{m}.tif").read(2)).mean())
+    plot_change(freqs, change, grey_background(comp_dir / f"{clearest}.tif"), summary,
+                out_dir / "change_map.png")
+    for name, ha in summary["hectares"].items():
+        print(f"  {name:<20}{ha:>10.1f} ha")
+    print(f"Saved in {out_dir.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
