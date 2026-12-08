@@ -14,11 +14,24 @@ dependencies = [
     "rioxarray>=0.19.0",          # writes xarray grids as (Cloud-Optimized) GeoTIFFs (step 5)
     "matplotlib>=3.11.2",         # draws the monthly overview grid (step 6)
     "geopandas>=1.2.1",           # reads/writes label shapes (GeoPackage) (labelling)
+    # Neural networks (the U-Net). Pinned to 2.5.1, the newest build for CUDA 12.1: the
+    # laptop's NVIDIA driver (537.70) supports CUDA up to 12.2.
+    "torch==2.5.1",
 ]
 
 [tool.uv]
 # This is an app, not a library to publish: don't build/install it as a package.
 package = false
+
+# Get torch from PyTorch's own server, GPU (CUDA 12.1) build. The normal package index
+# only has the CPU build for Windows. explicit = only torch comes from there.
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu121" }
 
 [dependency-groups]
 dev = [  # only needed while developing, not to run the app
