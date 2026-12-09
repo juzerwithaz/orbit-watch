@@ -30,3 +30,28 @@ def test_classify_change():
     assert (out[0:4, 0:5] == LOST).all() and (out[5:8, 0:5] == PERMANENT).all()
     assert (out[0:4, 6:10] == NEW).all()
     assert out[9, 9] == NO_CHANGE and out[8, 0] == NO_CHANGE and out[9, 0] == NODATA
+
+
+def test_roofs_hide_new_and_permanent_water_but_never_lost_water():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    after[0:3, 0:5] = 1.0                        # 15 px "new water"...
+    builtup = np.zeros((10, 10), bool)
+    builtup[0:3, 0:5] = True                     # ...on roofs: ignored
+    before[5:8, 0:5], after[5:8, 0:5] = 1, 1     # "permanent water" on roofs: ignored
+    builtup[5:8, 0:5] = True
+    before[5:8, 6:10] = 1.0                      # 12 px water now built on: LOST, kept
+    builtup[5:8, 6:10] = True
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=builtup)
+    assert (out[0:3, 0:5] == NO_CHANGE).all() and (out[5:8, 0:5] == NO_CHANGE).all()
+    assert (out[5:8, 6:10] == LOST).all()
+
+
+def test_roof_edge_leftover_is_dropped_as_a_speck():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    after[0:3, 0:5] = 1.0                        # 15 px new water
+    builtup = np.zeros((10, 10), bool)
+    builtup[0:3, 0:4] = True                     # roof covers 12 px: 3 px left, a speck
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=builtup)
+    assert not (out == NEW).any()

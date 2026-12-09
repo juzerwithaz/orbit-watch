@@ -85,7 +85,7 @@ seed = 42  # fixed random seed: the same squares are picked every time
 
 [worldcover]
 # ESA WorldCover: free 10 m land-cover map of the world, made from 2021 Sentinel data.
-# Used only for the "built-up" class when pre-drawing labels.
+# Its built-up class is used for pre-drawing labels and to ignore "water" on roofs.
 collection = "esa-worldcover"
 year = "2021"
 out_dir = "data/worldcover"
@@ -130,6 +130,10 @@ often = 0.75            # water in at least 75 % of clear months = "usually wate
 rarely = 0.25           # water in at most 25 % = "rarely water"
 min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
 min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
+# Dark or blue roofs can pass the water test. On pixels ESA WorldCover calls built-up, ignore
+# "new" and "permanent" water. "Lost" water is always kept: water turning into buildings is
+# exactly the change we must never hide.
+ignore_water_on_builtup = true
 out_dir = "data/change"
 
 [process]

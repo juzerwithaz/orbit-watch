@@ -9,6 +9,8 @@ vs 2023-2024). Then, per pixel:
   no lasting change   everything else (dry land, or water that comes and goes with seasons)
 The same idea as the JRC Global Surface Water maps (Pekel et al., 2016, Nature).
 Months flagged "too cloudy" in summary.csv are skipped. Specks under min_pixels are dropped.
+New and permanent water on ESA WorldCover built-up pixels is ignored (dark roofs can look
+like water); lost water is always kept.
 
 Writes data/change/<lake>/: frequency_before.tif, frequency_after.tif, change.tif,
 summary.json and change_map.png.
@@ -32,6 +34,7 @@ from matplotlib.patches import Patch
 from labeling.auto_labels import drop_small
 from pipeline.config import ROOT, add_lake_arg, lake_dir, load_settings
 from pipeline.indices import mndwi
+from pipeline.worldcover import worldcover_for
 
 NODATA, LOST, NEW, PERMANENT, NO_CHANGE = 0, 1, 2, 3, 4
 CHANGE_NAMES = {LOST: "lost water", NEW: "new water", PERMANENT: "permanent water",
@@ -52,13 +55,17 @@ def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.
 
 
 def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely: float,
-                    min_pixels: int) -> np.ndarray:
-    """Two frequency maps -> (H, W) uint8 change codes (see CHANGE_NAMES; 0 = no data)."""
+                    min_pixels: int, builtup: np.ndarray | None = None) -> np.ndarray:
+    """Two frequency maps -> (H, W) uint8 change codes (see CHANGE_NAMES; 0 = no data).
+    builtup: optional True/False map of buildings; new and permanent water there are ignored
+    (roofs that look like water), lost water never is."""
+    roofs = np.zeros(before.shape, bool) if builtup is None else builtup
     out = np.full(before.shape, NO_CHANGE, np.uint8)
     with np.errstate(invalid="ignore"):  # NaN compares as False: handled below
-        out[(before >= often) & (after >= often)] = PERMANENT
+        out[(before >= often) & (after >= often) & ~roofs] = PERMANENT
         lost = drop_small((before >= often) & (after <= rarely), min_pixels)
-        new = drop_small((before <= rarely) & (after >= often), min_pixels)
+        # Remove roofs BEFORE dropping specks, so a roof's leftover edge can't survive alone.
+        new = drop_small((before <= rarely) & (after >= often) & ~roofs, min_pixels)
     out[lost], out[new] = LOST, NEW
     out[np.isnan(before) | np.isnan(after)] = NODATA
     return out
@@ -142,8 +149,11 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
         water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold)
         freqs[period] = water_frequency(water, clear, cfg["min_clear_months"])
         print(f"{period}: {len(used[period])} clear months used ({', '.join(cfg[period])})")
+    builtup = None
+    if cfg["ignore_water_on_builtup"]:
+        builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
     change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
-                             cfg["min_pixels"])
+                             cfg["min_pixels"], builtup)
 
     base = profile | {"count": 1, "driver": "GTiff", "compress": "deflate"}
     for period, freq in freqs.items():
