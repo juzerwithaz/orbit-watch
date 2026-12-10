@@ -1,0 +1,104 @@
+"""The web API. It never does slow work itself: it reads results and adds jobs; the worker
+(server/worker.py) does the processing.
+
+  GET  /lakes                  processed lakes with their headline numbers
+  GET  /lakes/{name}           one lake's summary (hectares, months used)
+  GET  /lakes/{name}/map.png   its change map
+  POST /jobs                   "process this box": replies at once with a job id
+  GET  /jobs/{id}              queued / running (+ stage) / done / failed (+ error)
+
+Run:  uv run uvicorn server.api:app --reload
+Then open http://127.0.0.1:8000/docs for a page where you can try every address.
+"""
+
+import json
+
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from pipeline.config import ROOT, lake_file, load_aoi, load_settings
+from pipeline.process_lake import check_request
+from server import db
+
+
+class JobRequest(BaseModel):
+    """What a client sends to POST /jobs. FastAPI checks the types for us (a missing name or
+    a bbox of 3 numbers is refused with a 422 error before our code runs)."""
+    name: str = Field(examples=["bellandur"])
+    bbox: list[float] | None = Field(default=None, min_length=4, max_length=4,
+                                     examples=[[77.64, 12.91, 77.69, 12.95]])
+    before: list[str] | None = Field(default=None, examples=[["2019", "2020"]])
+    after: list[str] | None = Field(default=None, examples=[["2023", "2024"]])
+
+
+def box_of(settings: dict, name: str) -> list[float] | None:
+    """[west, south, east, north] of a known lake, or None if the name is new."""
+    if not lake_file(settings, name).exists():
+        return None
+    lons, lats = zip(*load_aoi(settings, name)["coordinates"][0])
+    return [min(lons), min(lats), max(lons), max(lats)]
+
+
+def create_app(settings: dict | None = None) -> FastAPI:
+    """Build the app. Tests pass their own settings (a temporary database and folders)."""
+    settings = settings or load_settings()
+    conn = db.connect(ROOT / settings["server"]["db_path"])
+    change_dir = ROOT / settings["change"]["out_dir"]
+    app = FastAPI(title="OrbitWatch", description="Detected lasting change in lake water, "
+                  "from free Sentinel-2 images. Reports detected change only.")
+
+    def summary(name: str) -> dict:
+        path = change_dir / name / "summary.json"
+        if not path.exists():
+            raise HTTPException(404, f"No results for lake '{name}' yet")
+        return json.loads(path.read_text())
+
+    @app.get("/lakes")
+    def list_lakes() -> list[dict]:
+        out = []
+        for path in sorted(change_dir.glob("*/summary.json")):
+            s = json.loads(path.read_text())
+            out.append({"name": s["lake"], "before": s["before"], "after": s["after"],
+                        "hectares": s["hectares"]})
+        return out
+
+    @app.get("/lakes/{name}")
+    def get_lake(name: str) -> dict:
+        return summary(name) | {"bbox": box_of(settings, name)}
+
+    @app.get("/lakes/{name}/map.png")
+    def get_map(name: str):
+        summary(name)  # 404 if there are no results
+        return FileResponse(change_dir / name / "change_map.png", media_type="image/png")
+
+    @app.post("/jobs", status_code=202)
+    def post_job(req: JobRequest, response: Response) -> dict:
+        before = req.before or settings["change"]["before"]
+        after = req.after or settings["change"]["after"]
+        try:
+            check_request(req.name, req.bbox, before, after, settings["process"]["max_area_km2"])
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        known = box_of(settings, req.name)
+        if known is None and req.bbox is None:
+            raise HTTPException(422, f"unknown lake '{req.name}': send a bbox")
+        if known is not None and req.bbox is not None and \
+                any(abs(a - b) > 1e-6 for a, b in zip(known, req.bbox)):
+            raise HTTPException(409, f"the name '{req.name}' is already used for another box")
+        # Same lake and periods already queued, running or done: reuse it (200, not 202).
+        if (existing := db.find_job(conn, req.name, before, after)) is not None:
+            response.status_code = 200
+            return existing
+        return db.create_job(conn, req.name, req.bbox, before, after)
+
+    @app.get("/jobs/{job_id}")
+    def get_job(job_id: int) -> dict:
+        if (job := db.get_job(conn, job_id)) is None:
+            raise HTTPException(404, f"No job {job_id}")
+        return job
+
+    return app
+
+
+app = create_app()

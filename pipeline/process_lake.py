@@ -62,7 +62,8 @@ def save_box(settings: dict, name: str, bbox: list[float]) -> None:
 
 
 def process_lake(settings: dict, name: str, bbox: list[float] | None, before: list[str],
-                 after: list[str]) -> dict:
+                 after: list[str], progress=print) -> dict:
+    """progress(text) is called at each stage; the worker uses it to update the job."""
     check_request(name, bbox, before, after, settings["process"]["max_area_km2"])
     if bbox is not None:
         save_box(settings, name, bbox)
@@ -71,8 +72,9 @@ def process_lake(settings: dict, name: str, bbox: list[float] | None, before: li
 
     t0 = time.time()
     for year in sorted(set(before + after)):
-        print(f"--- {year}")
+        progress(f"monthly images {year}")
         build_composites(settings, name, f"{year}-01-01", f"{year}-12-31", skip_existing=True)
+    progress("finding change")
     summary = run_change(settings, name, before, after)
     print(f"Done in {(time.time() - t0) / 60:.0f} min")
     return summary

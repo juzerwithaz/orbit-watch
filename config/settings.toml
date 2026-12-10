@@ -139,3 +139,8 @@ out_dir = "data/change"
 [process]
 # Limits for processing a requested lake, so one request can't run for hours.
 max_area_km2 = 400      # e.g. a 20 x 20 km box
+
+[server]
+# The API and the worker share this SQLite file: one table of jobs ("process this lake").
+db_path = "data/orbitwatch.db"
+poll_seconds = 5        # how often the worker checks for a new job

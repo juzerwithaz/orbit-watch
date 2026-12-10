@@ -17,6 +17,8 @@ dependencies = [
     # Neural networks (the U-Net). Pinned to 2.5.1, the newest build for CUDA 12.1: the
     # laptop's NVIDIA driver (537.70) supports CUDA up to 12.2.
     "torch==2.5.1",
+    "fastapi>=0.166.0",           # the web API (server/)
+    "uvicorn[standard]>=0.56.0",  # runs the API as a web server
 ]
 
 [tool.uv]
@@ -35,6 +37,8 @@ torch = { index = "pytorch-cu121" }
 
 [dependency-groups]
 dev = [  # only needed while developing, not to run the app
+    "httpx2>=2.18.1",             # lets tests call the API without starting a server
+    # lets tests call the API without starting a server
     "pytest>=9.2.0",              # unit tests (step 6)
 ]
 
