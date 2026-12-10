@@ -23,3 +23,10 @@ docs/
 # Temporary files QGIS/SQLite create while a GeoPackage is open
 *.gpkg-shm
 *.gpkg-wal
+
+# Web app (web/): installed packages and the build output
+node_modules/
+web/dist/
+
+# Local run settings for the Claude app
+.claude/

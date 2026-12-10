@@ -3,23 +3,27 @@
 
   GET  /lakes                  processed lakes with their headline numbers
   GET  /lakes/{name}           one lake's summary (hectares, months used)
-  GET  /lakes/{name}/map.png   its change map
+  GET  /lakes/{name}/map.png   its change map (figure with 3 panels)
+  GET  /lakes/{name}/overlay.png   the change alone, ready to lay on a web map
   POST /jobs                   "process this box": replies at once with a job id
   GET  /jobs/{id}              queued / running (+ stage) / done / failed (+ error)
 
 Run:  uv run uvicorn server.api:app --reload
 Then open http://127.0.0.1:8000/docs for a page where you can try every address.
+Once the web app is built (web/dist), the same server also serves it at http://127.0.0.1:8000/
 """
 
 import json
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
 from server import db
+from server.overlay import overlay_for
 
 
 class JobRequest(BaseModel):
@@ -65,12 +69,19 @@ def create_app(settings: dict | None = None) -> FastAPI:
 
     @app.get("/lakes/{name}")
     def get_lake(name: str) -> dict:
-        return summary(name) | {"bbox": box_of(settings, name)}
+        return summary(name) | {"bbox": box_of(settings, name),
+                                "overlay_corners": overlay_for(change_dir / name)}
 
     @app.get("/lakes/{name}/map.png")
     def get_map(name: str):
         summary(name)  # 404 if there are no results
         return FileResponse(change_dir / name / "change_map.png", media_type="image/png")
+
+    @app.get("/lakes/{name}/overlay.png")
+    def get_overlay(name: str):
+        summary(name)
+        overlay_for(change_dir / name)  # make it if it's missing or out of date
+        return FileResponse(change_dir / name / "overlay.png", media_type="image/png")
 
     @app.post("/jobs", status_code=202)
     def post_job(req: JobRequest, response: Response) -> dict:
@@ -98,6 +109,11 @@ def create_app(settings: dict | None = None) -> FastAPI:
             raise HTTPException(404, f"No job {job_id}")
         return job
 
+    # The built web app (npm run build -> web/dist). Mounted last, so the API addresses above
+    # win; any other path gets the app's files.
+    web = ROOT / "web" / "dist"
+    if web.exists():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app
 
 

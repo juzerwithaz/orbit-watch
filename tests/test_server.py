@@ -102,3 +102,28 @@ def test_worker_marks_failure_and_keeps_going(settings):
 
     job = run_once(conn, settings, broken)
     assert job["status"] == "failed" and "network down" in job["error"]
+
+
+def test_overlay_is_placed_and_coloured(tmp_path):
+    import numpy as np
+    import rasterio
+    from PIL import Image
+    from rasterio.transform import from_origin
+
+    from server.overlay import overlay_for
+
+    codes = np.full((100, 100), 4, np.uint8)  # no lasting change: transparent
+    codes[10:20, 10:20] = 1                   # lost water: red
+    with rasterio.open(tmp_path / "change.tif", "w", driver="GTiff", height=100, width=100,
+                       count=1, dtype="uint8", crs="EPSG:32644",
+                       transform=from_origin(400000, 1450000, 10, 10)) as dst:
+        dst.write(codes, 1)
+    corners = overlay_for(tmp_path)
+    (west, north), _, (east, south), _ = corners
+    # UTM 44N, x 400-401 km, y 1449-1450 km: around 80.07 E, 13.1 N, about 1 km across
+    assert 80.0 < west < east < 80.2 and 13.0 < south < north < 13.2
+    assert 0.008 < east - west < 0.011
+    rgba = np.array(Image.open(tmp_path / "overlay.png"))
+    assert rgba[..., 3].max() == 255 and (rgba[..., 3] == 0).mean() > 0.9  # mostly see-through
+    red = rgba[rgba[..., 3] == 255][:, :3]
+    assert (red == [214, 69, 61]).all()  # #d6453d, the "lost water" colour
