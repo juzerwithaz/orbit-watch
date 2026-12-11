@@ -136,6 +136,9 @@ rarely = 0.25           # water in at most 25 % = "rarely water"
 shift = 0.30            # otherwise, a rise / fall of at least 30 points = "wetter" / "drier"
 min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
 min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
+# Green at or below this reflectance = too dark to measure that month: count it like a cloud. Before 2022 the images cut values below zero to 0.0001, so deep clear water in
+# winter (e.g. Lake Mead) lost its signal; since 2022 it doesn't. See no_signal() in change.py.
+dark_floor = 0.001
 # Dark or blue roofs can pass the water test. On pixels ESA WorldCover calls built-up, ignore
 # "new" and "permanent" water. "Lost" water is always kept: water turning into buildings is
 # exactly the change we must never hide.

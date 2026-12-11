@@ -59,6 +59,19 @@ def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.
     return freq.astype(np.float32)
 
 
+def no_signal(green: np.ndarray, floor: float) -> np.ndarray:
+    """True where green is at the floor: too dark to measure.
+
+    Images processed before 2022 cut every value below zero off at the lowest storable
+    reflectance (0.0001). Very dark, clear water in winter (low sun) falls below zero after
+    the atmosphere correction, so green lands on that floor while SWIR, lifted a little by
+    light from the nearby shore, can stay just above it: MNDWI = (G-S)/(G+S) then says "not
+    water" (about -1) for water. Since January 2022 values below zero are kept, so recent
+    winters are fine, and the two periods would look different for no real reason.
+    Real land is never that dark in green, so such a pixel-month is "unknown", like a cloud."""
+    return green <= floor
+
+
 def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely: float,
                     min_pixels: int, builtup: np.ndarray | None = None,
                     shift: float = 1.0) -> np.ndarray:
@@ -83,9 +96,10 @@ def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely:
     return out
 
 
-def load_period(folder, years: list[str], threshold: float) -> tuple[np.ndarray, np.ndarray,
-                                                                     list[str], dict]:
-    """Water and clear stacks for every usable month in the given years."""
+def load_period(folder, years: list[str], threshold: float, dark_floor: float = 0.0,
+                ) -> tuple[np.ndarray, np.ndarray, list[str], dict]:
+    """Water and clear stacks for every usable month in the given years.
+    dark_floor: pixels with green at or below this are "unknown" (see no_signal)."""
     with open(folder / "summary.csv") as f:
         cloudy = {r["month"] for r in csv.DictReader(f) if r["too_cloudy"] == "True"}
     months = sorted(p.stem for p in folder.glob("*.tif") if p.stem[:4] in years)
@@ -99,6 +113,8 @@ def load_period(folder, years: list[str], threshold: float) -> tuple[np.ndarray,
             elif src.shape != (profile["height"], profile["width"]):
                 raise ValueError(f"{m}.tif is on a different grid from the other months")
         ok = np.isfinite(green) & np.isfinite(swir)
+        with np.errstate(invalid="ignore"):
+            ok &= ~no_signal(green, dark_floor)
         clear.append(ok)
         water.append(ok & (mndwi(green, swir) > threshold))
     if not used:
@@ -158,7 +174,8 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
 
     freqs, used = {}, {}
     for period in ("before", "after"):
-        water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold)
+        water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold,
+                                                          cfg.get("dark_floor", 0.0))
         freqs[period] = water_frequency(water, clear, cfg["min_clear_months"])
         print(f"{period}: {len(used[period])} clear months used ({', '.join(cfg[period])})")
     builtup = None

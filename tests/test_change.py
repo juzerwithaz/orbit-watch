@@ -1,7 +1,7 @@
 import numpy as np
 
 from pipeline.change import (DRIER, LOST, NEW, NO_CHANGE, NODATA, PERMANENT, WETTER, classify_change,
-                             water_frequency)
+                             no_signal, water_frequency)
 
 
 def test_frequency_counts_only_clear_months():
@@ -87,3 +87,10 @@ def test_wetter_ignored_on_roofs_but_drier_kept():
     roofs[0:3, 0:5] = roofs[5:8, 0:5] = True
     out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=roofs, shift=0.3)
     assert (out[0:3, 0:5] == NO_CHANGE).all() and (out[5:8, 0:5] == DRIER).all()
+
+
+def test_floor_dark_pixels_are_unknown_not_dry():
+    # Winter water in pre-2022 images: green cut off at 0.0001 (SWIR may sit just above it).
+    green = np.array([0.0001, 0.0001, 0.0063, 0.20])
+    #                 deep     near shore  dark water (2024)  land
+    assert no_signal(green, floor=0.001).tolist() == [True, True, False, False]
