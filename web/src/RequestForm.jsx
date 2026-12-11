@@ -17,6 +17,28 @@ function areaKm2([w, s, e, n]) {
 
 const range = (from, to) => YEARS.filter((y) => y >= from && y <= to).map(String);
 
+// The job being followed is remembered in the browser, so reloading the page during a
+// 2-hour job keeps showing it (and its timer) instead of forgetting it.
+const SAVED_JOB = "orbitwatch.job";
+
+// Seconds -> "4:07" or "1:04:07", like a stopwatch.
+function clock(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
+}
+
+// Seconds -> "1 h 52 min" / "38 min" / "45 s", for a finished job.
+function duration(seconds) {
+  const m = Math.round(seconds / 60);
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+}
+
+// The server's times are UTC text like "2026-12-11T06:26:12+00:00"; Date understands them.
+const secondsBetween = (from, to) => (Date.parse(to) - Date.parse(from)) / 1000;
+
 function YearRange({ label, value, onChange }) {
   const [from, to] = value;
   return (
@@ -41,6 +63,12 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
 
+  // On page load: pick up the job we were following before the reload, if any.
+  useEffect(() => {
+    const id = localStorage.getItem(SAVED_JOB);
+    if (id) getJob(id).then(setJob).catch(() => localStorage.removeItem(SAVED_JOB));
+  }, []);
+
   const area = box ? areaKm2(box) : null;
   const running = job && (job.status === "queued" || job.status === "running");
 
@@ -59,7 +87,9 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
     e.preventDefault(); // a form would otherwise reload the page
     setError(null);
     try {
-      setJob(await postJob({ name, bbox: box, before: range(...before), after: range(...after) }));
+      const created = await postJob({ name, bbox: box, before: range(...before), after: range(...after) });
+      setJob(created);
+      localStorage.setItem(SAVED_JOB, created.id);
     } catch (err) {
       setError(err.message);
     }
@@ -117,6 +147,21 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
 }
 
 function JobStatus({ job }) {
+  const live = job.status === "queued" || job.status === "running";
+  // Tick once a second while the job is live, so the timer moves between status checks.
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (!live) return;
+    const tick = setInterval(() => setNow(new Date().toISOString()), 1000);
+    return () => clearInterval(tick);
+  }, [live]);
+
+  const timer =
+    job.status === "queued" ? `waiting ${clock(secondsBetween(job.created_at, now))}` :
+    job.status === "running" && job.started_at ? clock(secondsBetween(job.started_at, now)) :
+    job.started_at && job.finished_at ? `took ${duration(secondsBetween(job.started_at, job.finished_at))}` :
+    null;
+
   const text = {
     queued: "Waiting for the worker…",
     running: `Working: ${job.stage ?? "starting"}…`,
@@ -126,8 +171,9 @@ function JobStatus({ job }) {
   return (
     <p className={`status ${job.status}`}>
       <strong>Job {job.id}</strong> · {text}
+      {timer && <span className="timer">{timer}</span>}
       {job.status === "running" && (
-        <span className="muted small"> A new lake takes about 30–60 minutes.</span>
+        <span className="muted small"> Small lakes take about an hour, big boxes several hours. You can close this page: the job keeps going.</span>
       )}
     </p>
   );
