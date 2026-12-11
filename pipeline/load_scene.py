@@ -43,6 +43,8 @@ def load_items(items: list, settings: dict, aoi: dict) -> xr.Dataset:
         # How 20 m bands become 10 m: smooth for reflectance, but SCL holds class codes
         # (e.g. 9 = cloud) and averaging codes is meaningless, so nearest neighbour.
         resampling={"*": "bilinear", "SCL": "nearest"},
+        # Download several files at once (threads), instead of one after another.
+        pool=settings["stac"].get("download_threads", 1),
     )
 
 
