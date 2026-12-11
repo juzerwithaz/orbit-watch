@@ -68,3 +68,14 @@ input:not([type]), select {
 .basemap-switch { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
 .basemap-switch button { text-transform: capitalize; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .basemap-switch button.selected { background: var(--ink); color: white; border-color: var(--ink); }
+
+fieldset.layers { border: none; padding: 0; margin: 10px 0 6px; display: grid; gap: 4px; }
+fieldset.layers legend { color: var(--muted); padding: 0; margin-bottom: 2px; }
+label.radio { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13.5px; cursor: pointer; }
+.freq-legend { margin: 8px 0 12px; }
+/* Approximates matplotlib "Blues" between 30 % and 100 % of its range. */
+.ramp { height: 12px; border-radius: 3px;
+        background: linear-gradient(to right, #bad6eb, #6baed6, #2171b5, #08306b); }
+.ramp-labels { display: flex; justify-content: space-between; margin-top: 3px; }
+.maplibregl-popup-content { font: 13px system-ui, sans-serif; padding: 8px 12px; }
+.popup-row { display: flex; justify-content: space-between; gap: 14px; }

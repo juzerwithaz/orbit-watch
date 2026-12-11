@@ -6,7 +6,7 @@
 // below passes ONE kind of change to it when that prop changes.
 
 import { useEffect, useRef, useState } from "react";
-import { Map as MapLibreMap, NavigationControl, ScaleControl, setWorkerUrl } from "maplibre-gl";
+import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl, setWorkerUrl } from "maplibre-gl";
 // MapLibre does heavy work (decoding tiles) in a background "worker" script, which it looks
 // for next to its own file. Bundlers move files around, so tell it where the worker is:
 // "?url" makes Vite copy the file into the build and give us its final address.
@@ -44,13 +44,18 @@ const toBox = (a, b) => [
   Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat),
 ];
 
-export default function MapView({ lake, overlayVersion, opacity, basemap, drawing, box, onBoxDrawn }) {
+export default function MapView({ lake, layer, overlayVersion, opacity, basemap, drawing, box,
+                                  onBoxDrawn, onPointClick }) {
   const container = useRef(null);
   const map = useRef(null);
   const [ready, setReady] = useState(false);
   const firstCorner = useRef(null);
   const onBoxDrawnRef = useRef(onBoxDrawn); // always the latest callback, for map events
   onBoxDrawnRef.current = onBoxDrawn;
+  const onPointClickRef = useRef(onPointClick);
+  onPointClickRef.current = onPointClick;
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
 
   // Create the map once.
   useEffect(() => {
@@ -79,6 +84,13 @@ export default function MapView({ lake, overlayVersion, opacity, basemap, drawin
                    paint: { "line-color": "#ffd400", "line-width": 2 } });
       setReady(true);
     });
+    // A click (when not drawing a box) asks the API for that spot's numbers and shows them
+    // in a small popup at the click.
+    m.on("click", async (e) => {
+      if (drawingRef.current || !onPointClickRef.current) return;
+      const html = await onPointClickRef.current(e.lngLat);
+      if (html) new Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(e.lngLat).setHTML(html).addTo(m);
+    });
     map.current = m;
     return () => m.remove(); // React removed the component: free the map
   }, []);
@@ -91,30 +103,37 @@ export default function MapView({ lake, overlayVersion, opacity, basemap, drawin
     }
   }, [ready, basemap]);
 
-  // The selected lake's change picture, laid on the map at its 4 corners.
+  // The chosen layer's picture for the selected lake, laid on the map at its 4 corners.
+  // (One MapLibre layer called "result"; switching layers swaps the picture in it.)
   useEffect(() => {
     if (!ready) return;
     const m = map.current;
-    if (m.getLayer("change")) m.removeLayer("change");
-    if (m.getSource("change")) m.removeSource("change");
+    if (m.getLayer("result")) m.removeLayer("result");
+    if (m.getSource("result")) m.removeSource("result");
     if (!lake) return;
-    m.addSource("change", {
+    m.addSource("result", {
       type: "image",
       // ?v= changes when a job re-processes the lake, so the browser can't show an old copy.
-      url: `/lakes/${lake.lake}/overlay.png?v=${overlayVersion}`,
+      url: `/lakes/${lake.lake}/overlay/${layer}.png?v=${overlayVersion}`,
       coordinates: lake.overlay_corners,
     });
     // Insert below the drawn box, so the box stays visible on top.
-    m.addLayer({ id: "change", type: "raster", source: "change",
-                 paint: { "raster-resampling": "nearest", "raster-fade-duration": 0 } }, "box-fill");
+    m.addLayer({ id: "result", type: "raster", source: "result",
+                 paint: { "raster-resampling": "nearest", "raster-fade-duration": 0,
+                          "raster-opacity": opacity } }, "box-fill");
+  }, [ready, lake, layer, overlayVersion]);
+
+  // Fly to a lake when a different one is selected (not when only the layer changes).
+  useEffect(() => {
+    if (!ready || !lake) return;
     const [[w, n], , [e, s]] = lake.overlay_corners;
-    m.fitBounds([[w, s], [e, n]], { padding: 40, duration: 1200 });
-  }, [ready, lake, overlayVersion]);
+    map.current.fitBounds([[w, s], [e, n]], { padding: 40, duration: 1200 });
+  }, [ready, lake?.lake]);
 
   // Opacity slider.
   useEffect(() => {
-    if (ready && map.current.getLayer("change")) {
-      map.current.setPaintProperty("change", "raster-opacity", opacity);
+    if (ready && map.current.getLayer("result")) {
+      map.current.setPaintProperty("result", "raster-opacity", opacity);
     }
   }, [ready, lake, opacity]);
 

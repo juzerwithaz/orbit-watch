@@ -123,7 +123,72 @@ def test_overlay_is_placed_and_coloured(tmp_path):
     # UTM 44N, x 400-401 km, y 1449-1450 km: around 80.07 E, 13.1 N, about 1 km across
     assert 80.0 < west < east < 80.2 and 13.0 < south < north < 13.2
     assert 0.008 < east - west < 0.011
-    rgba = np.array(Image.open(tmp_path / "overlay.png"))
+    rgba = np.array(Image.open(tmp_path / "overlay_change.png"))
     assert rgba[..., 3].max() == 255 and (rgba[..., 3] == 0).mean() > 0.9  # mostly see-through
     red = rgba[rgba[..., 3] == 255][:, :3]
     assert (red == [214, 69, 61]).all()  # #d6453d, the "lost water" colour
+
+
+def write_lake(folder):
+    """A tiny fake result: 100 x 100 px near Chennai, a pond in the top-left corner."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    folder.mkdir(parents=True)
+    profile = dict(driver="GTiff", height=100, width=100, count=1, crs="EPSG:32644",
+                   transform=from_origin(400000, 1450000, 10, 10))
+    before = np.zeros((100, 100), np.float32)
+    after = before.copy()
+    after[:20, :20] = 0.5
+    before[50, 50] = np.nan
+    change = np.full((100, 100), 4, np.uint8)
+    change[:20, :20] = 5  # wetter
+    for name, data in (("frequency_before.tif", before), ("frequency_after.tif", after),
+                       ("change.tif", change)):
+        with rasterio.open(folder / name, "w", dtype=data.dtype, **profile) as dst:
+            dst.write(data, 1)
+    (folder / "summary.json").write_text(json.dumps(
+        {"lake": folder.name, "before": ["2019"], "after": ["2023"], "hectares": {}}))
+
+
+def test_point_values_and_frequency_layer(client, tmp_path):
+    import numpy as np
+    from PIL import Image
+
+    write_lake(tmp_path / "change" / "pond")
+    # x 400000-400200, y 1449800-1450000 is the pond; its centre in lon/lat:
+    from rasterio.warp import transform
+    (lon,), (lat,) = transform("EPSG:32644", "EPSG:4326", [400100], [1449900])
+    r = client.get("/lakes/pond/at", params={"lon": lon, "lat": lat})
+    assert r.json() == {"water_before": 0.0, "water_after": 0.5, "change": "wetter"}
+    assert client.get("/lakes/pond/at", params={"lon": 0, "lat": 0}).status_code == 404
+
+    assert client.get("/lakes/pond/overlay/water_after.png").status_code == 200
+    rgba = np.array(Image.open(tmp_path / "change" / "pond" / "overlay_water_after.png"))
+    shown = rgba[..., 3] == 255
+    assert 0.02 < shown.mean() < 0.06  # the pond (4 % of the area) and nothing else
+    assert client.get("/lakes/pond/overlay/nonsense.png").status_code == 404
+
+
+def test_water_layer_hides_roofs(tmp_path):
+    import numpy as np
+    import rasterio
+    from PIL import Image
+    from rasterio.transform import from_origin
+
+    from server.overlay import overlay_for
+
+    write_lake(tmp_path / "pond")
+    wc = np.full((100, 100), 10, np.uint8)  # tree cover
+    wc[:20, :10] = 50                       # half the pond is "built-up" (a roof)
+    with rasterio.open(tmp_path / "wc.tif", "w", driver="GTiff", height=100, width=100, count=1,
+                       dtype="uint8", crs="EPSG:32644",
+                       transform=from_origin(400000, 1450000, 10, 10)) as dst:
+        dst.write(wc, 1)
+    overlay_for(tmp_path / "pond", "water_after")
+    full = (np.array(Image.open(tmp_path / "pond" / "overlay_water_after.png"))[..., 3] > 0).sum()
+    (tmp_path / "pond" / "overlay_water_after.png").unlink()
+    overlay_for(tmp_path / "pond", "water_after", tmp_path / "wc.tif")
+    masked = (np.array(Image.open(tmp_path / "pond" / "overlay_water_after.png"))[..., 3] > 0).sum()
+    assert 0.4 < masked / full < 0.6  # about half the pond left

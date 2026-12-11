@@ -1,6 +1,6 @@
 import numpy as np
 
-from pipeline.change import (LOST, NEW, NO_CHANGE, NODATA, PERMANENT, classify_change,
+from pipeline.change import (DRIER, LOST, NEW, NO_CHANGE, NODATA, PERMANENT, WETTER, classify_change,
                              water_frequency)
 
 
@@ -55,3 +55,35 @@ def test_roof_edge_leftover_is_dropped_as_a_speck():
     builtup[0:3, 0:4] = True                     # roof covers 12 px: 3 px left, a speck
     out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=builtup)
     assert not (out == NEW).any()
+
+
+def test_wetter_and_drier_catch_partial_change():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    after[0:3, 0:5] = 0.5                         # 0 % -> 50 %: a new, often weedy pond
+    before[5:8, 0:5], after[5:8, 0:5] = 0.9, 0.5  # 90 % -> 50 %: holds water less often
+    before[5:8, 6:10], after[5:8, 6:10] = 0.3, 0.5  # +20 points: below the 30-point shift
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, shift=0.3)
+    assert (out[0:3, 0:5] == WETTER).all()
+    assert (out[5:8, 0:5] == DRIER).all()
+    assert (out[5:8, 6:10] == NO_CHANGE).all()
+
+
+def test_stronger_labels_win_over_wetter_and_drier():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    after[0:3, 0:5] = 1.0                         # 0 -> 100 %: NEW, not just wetter
+    before[5:8, 0:5] = 1.0                        # 100 -> 0 %: LOST, not just drier
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, shift=0.3)
+    assert (out[0:3, 0:5] == NEW).all() and (out[5:8, 0:5] == LOST).all()
+
+
+def test_wetter_ignored_on_roofs_but_drier_kept():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    after[0:3, 0:5] = 0.5                         # "wetter" roof
+    before[5:8, 0:5], after[5:8, 0:5] = 0.6, 0.2  # water shrinking into buildings
+    roofs = np.zeros((10, 10), bool)
+    roofs[0:3, 0:5] = roofs[5:8, 0:5] = True
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=roofs, shift=0.3)
+    assert (out[0:3, 0:5] == NO_CHANGE).all() and (out[5:8, 0:5] == DRIER).all()

@@ -128,6 +128,7 @@ before = ["2019", "2020"]
 after = ["2023", "2024"]
 often = 0.75            # water in at least 75 % of clear months = "usually water"
 rarely = 0.25           # water in at most 25 % = "rarely water"
+shift = 0.30            # otherwise, a rise / fall of at least 30 points = "wetter" / "drier"
 min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
 min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
 # Dark or blue roofs can pass the water test. On pixels ESA WorldCover calls built-up, ignore

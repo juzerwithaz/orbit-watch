@@ -4,7 +4,9 @@
   GET  /lakes                  processed lakes with their headline numbers
   GET  /lakes/{name}           one lake's summary (hectares, months used)
   GET  /lakes/{name}/map.png   its change map (figure with 3 panels)
-  GET  /lakes/{name}/overlay.png   the change alone, ready to lay on a web map
+  GET  /lakes/{name}/overlay/{layer}.png   change / water_before / water_after, ready to
+                                           lay on a web map
+  GET  /lakes/{name}/at?lon=..&lat=..       water frequency and change at one point
   POST /jobs                   "process this box": replies at once with a job id
   GET  /jobs/{id}              queued / running (+ stage) / done / failed (+ error)
 
@@ -20,10 +22,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from pipeline.config import ROOT, lake_file, load_aoi, load_settings
+from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
 from server import db
-from server.overlay import overlay_for
+from server.overlay import LAYERS, overlay_for, values_at
 
 
 class JobRequest(BaseModel):
@@ -69,19 +71,32 @@ def create_app(settings: dict | None = None) -> FastAPI:
 
     @app.get("/lakes/{name}")
     def get_lake(name: str) -> dict:
+        # All layers share one grid, so one set of corners fits them all.
         return summary(name) | {"bbox": box_of(settings, name),
-                                "overlay_corners": overlay_for(change_dir / name)}
+                                "overlay_corners": overlay_for(change_dir / name),
+                                "layers": list(LAYERS)}
 
     @app.get("/lakes/{name}/map.png")
     def get_map(name: str):
         summary(name)  # 404 if there are no results
         return FileResponse(change_dir / name / "change_map.png", media_type="image/png")
 
-    @app.get("/lakes/{name}/overlay.png")
-    def get_overlay(name: str):
+    @app.get("/lakes/{name}/overlay/{layer}.png")
+    def get_overlay(name: str, layer: str):
         summary(name)
-        overlay_for(change_dir / name)  # make it if it's missing or out of date
-        return FileResponse(change_dir / name / "overlay.png", media_type="image/png")
+        if layer not in LAYERS:
+            raise HTTPException(404, f"No layer '{layer}': use one of {', '.join(LAYERS)}")
+        # Make it if it's missing or out of date (water layers hide roofs, like the change).
+        overlay_for(change_dir / name, layer, lake_dir(settings, "worldcover", name).with_suffix(".tif"),
+                    settings["auto_labels"]["worldcover_builtup"])
+        return FileResponse(change_dir / name / f"overlay_{layer}.png", media_type="image/png")
+
+    @app.get("/lakes/{name}/at")
+    def get_point(name: str, lon: float, lat: float) -> dict:
+        summary(name)
+        if (values := values_at(change_dir / name, lon, lat)) is None:
+            raise HTTPException(404, "That point is outside this lake's area")
+        return values
 
     @app.post("/jobs", status_code=202)
     def post_job(req: JobRequest, response: Response) -> dict:

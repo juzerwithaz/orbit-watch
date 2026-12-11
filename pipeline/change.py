@@ -6,11 +6,14 @@ vs 2023-2024). Then, per pixel:
   lost water  usually water before (>= 75 %), rarely water now (<= 25 %)
   new water   the reverse
   permanent   usually water in both periods
-  no lasting change   everything else (dry land, or water that comes and goes with seasons)
+  wetter      none of the above, but water at least 30 points MORE often now (e.g. 0 % -> 50 %:
+              a new pond that is often weed-covered, or a lake that now holds water longer)
+  drier       the same, 30 points LESS often
+  no lasting change   everything else (dry land, or water that comes and goes as before)
 The same idea as the JRC Global Surface Water maps (Pekel et al., 2016, Nature).
 Months flagged "too cloudy" in summary.csv are skipped. Specks under min_pixels are dropped.
-New and permanent water on ESA WorldCover built-up pixels is ignored (dark roofs can look
-like water); lost water is always kept.
+New, permanent and wetter water on ESA WorldCover built-up pixels is ignored (dark roofs can
+look like water); lost and drier water is always kept.
 
 Writes data/change/<lake>/: frequency_before.tif, frequency_after.tif, change.tif,
 summary.json and change_map.png.
@@ -36,11 +39,13 @@ from pipeline.config import ROOT, add_lake_arg, lake_dir, load_settings
 from pipeline.indices import mndwi
 from pipeline.worldcover import worldcover_for
 
-NODATA, LOST, NEW, PERMANENT, NO_CHANGE = 0, 1, 2, 3, 4
-CHANGE_NAMES = {LOST: "lost water", NEW: "new water", PERMANENT: "permanent water",
-                NO_CHANGE: "no lasting change"}
-# Checked for colour-blind separation. Red = water lost; darker blue = new; lighter = stayed.
-CHANGE_COLOURS = {LOST: "#d6453d", NEW: "#2166c4", PERMANENT: "#5b9bd5"}
+NODATA, LOST, NEW, PERMANENT, NO_CHANGE, WETTER, DRIER = 0, 1, 2, 3, 4, 5, 6
+CHANGE_NAMES = {LOST: "lost water", DRIER: "drier", NEW: "new water", WETTER: "wetter",
+                PERMANENT: "permanent water", NO_CHANGE: "no lasting change"}
+# Warm = less water (red lost, orange drier), cool = more or kept (dark blue new, teal wetter,
+# light blue permanent). Checked: every PAIR stays distinguishable, also for colour-blind eyes.
+CHANGE_COLOURS = {LOST: "#d6453d", DRIER: "#e8a33d", NEW: "#1d4f9c", WETTER: "#21a08b",
+                  PERMANENT: "#6aaee6"}
 
 
 def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.ndarray:
@@ -55,10 +60,12 @@ def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.
 
 
 def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely: float,
-                    min_pixels: int, builtup: np.ndarray | None = None) -> np.ndarray:
+                    min_pixels: int, builtup: np.ndarray | None = None,
+                    shift: float = 1.0) -> np.ndarray:
     """Two frequency maps -> (H, W) uint8 change codes (see CHANGE_NAMES; 0 = no data).
-    builtup: optional True/False map of buildings; new and permanent water there are ignored
-    (roofs that look like water), lost water never is."""
+    builtup: optional True/False map of buildings; new, permanent and wetter water there are
+    ignored (roofs that look like water), lost and drier never are.
+    shift: the smallest rise/fall in frequency counted as wetter/drier (1.0 = never)."""
     roofs = np.zeros(before.shape, bool) if builtup is None else builtup
     out = np.full(before.shape, NO_CHANGE, np.uint8)
     with np.errstate(invalid="ignore"):  # NaN compares as False: handled below
@@ -66,6 +73,11 @@ def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely:
         lost = drop_small((before >= often) & (after <= rarely), min_pixels)
         # Remove roofs BEFORE dropping specks, so a roof's leftover edge can't survive alone.
         new = drop_small((before <= rarely) & (after >= often) & ~roofs, min_pixels)
+        # Wetter / drier only where none of the stronger labels already applies.
+        unlabelled = (out == NO_CHANGE) & ~lost & ~new
+        wetter = drop_small(unlabelled & (after - before >= shift) & ~roofs, min_pixels)
+        drier = drop_small(unlabelled & (before - after >= shift), min_pixels)
+    out[wetter], out[drier] = WETTER, DRIER
     out[lost], out[new] = LOST, NEW
     out[np.isnan(before) | np.isnan(after)] = NODATA
     return out
@@ -119,7 +131,7 @@ def plot_change(freqs: dict, change: np.ndarray, background: np.ndarray, summary
     ax.imshow(rgba, interpolation="nearest")
     ha = summary["hectares"]
     ax.legend(handles=[Patch(color=CHANGE_COLOURS[c], label=f"{CHANGE_NAMES[c]}  {ha[CHANGE_NAMES[c]]:,.0f} ha")
-                       for c in (LOST, NEW, PERMANENT)],
+                       for c in CHANGE_COLOURS],
               loc="lower left", frameon=True, framealpha=0.9, fontsize=9)
     ax.set_title(f"Detected lasting change\n{'-'.join(summary['before'])} vs "
                  f"{'-'.join(summary['after'])}", loc="left", fontsize=11)
@@ -153,7 +165,7 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
     if cfg["ignore_water_on_builtup"]:
         builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
     change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
-                             cfg["min_pixels"], builtup)
+                             cfg["min_pixels"], builtup, cfg["shift"])
 
     base = profile | {"count": 1, "driver": "GTiff", "compress": "deflate"}
     for period, freq in freqs.items():
