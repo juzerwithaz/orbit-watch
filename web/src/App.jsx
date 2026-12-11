@@ -9,6 +9,12 @@ import LakeDetails from "./LakeDetails.jsx";
 import LakeList from "./LakeList.jsx";
 import MapView from "./MapView.jsx";
 import RequestForm from "./RequestForm.jsx";
+import SearchBox from "./SearchBox.jsx";
+
+// "Hussain Sagar" -> "hussain_sagar": a valid lake name for the request form.
+const toName = (place) =>
+  place.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") // é -> e
+    .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 
 export default function App() {
   const [lakes, setLakes] = useState([]);
@@ -20,6 +26,8 @@ export default function App() {
   const [basemap, setBasemap] = useState("satellite");
   const [drawing, setDrawing] = useState(false);
   const [box, setBox] = useState(null);
+  const [focus, setFocus] = useState(null); // a box for the map to fly to
+  const [suggestedName, setSuggestedName] = useState(null);
   const [error, setError] = useState(null);
 
   const refreshLakes = () => listLakes().then(setLakes).catch((e) => setError(e.message));
@@ -55,6 +63,14 @@ export default function App() {
     }
   }
 
+  // A search result was picked: fly there, draw its box, and suggest a name.
+  function placePicked(place) {
+    setDrawing(false);
+    setBox(place.bbox);
+    setFocus({ bbox: place.bbox, at: Date.now() }); // "at": fly again even to the same place
+    setSuggestedName({ name: toName(place.name), at: Date.now() });
+  }
+
   function jobDone(name) {
     refreshLakes();
     setBox(null);
@@ -86,14 +102,16 @@ export default function App() {
           onCancelDraw={() => setDrawing(false)}
           onClearBox={() => setBox(null)}
           onJobDone={jobDone}
+          suggestedName={suggestedName}
         />
       </aside>
 
       <main className="map-area">
         <MapView lake={lake} layer={layer} overlayVersion={overlayVersion} opacity={opacity}
                  onPointClick={pointInfo}
-                 basemap={basemap} drawing={drawing} box={box}
+                 basemap={basemap} drawing={drawing} box={box} focus={focus}
                  onBoxDrawn={(b) => { setBox(b); setDrawing(false); }} />
+        <SearchBox onPick={placePicked} />
         <div className="basemap-switch">
           {["satellite", "streets"].map((b) => (
             <button key={b} className={b === basemap ? "selected" : ""} onClick={() => setBasemap(b)}>

@@ -45,7 +45,7 @@ const toBox = (a, b) => [
 ];
 
 export default function MapView({ lake, layer, overlayVersion, opacity, basemap, drawing, box,
-                                  onBoxDrawn, onPointClick }) {
+                                  focus, onBoxDrawn, onPointClick }) {
   const container = useRef(null);
   const map = useRef(null);
   const [ready, setReady] = useState(false);
@@ -129,6 +129,13 @@ export default function MapView({ lake, layer, overlayVersion, opacity, basemap,
     const [[w, n], , [e, s]] = lake.overlay_corners;
     map.current.fitBounds([[w, s], [e, n]], { padding: 40, duration: 1200 });
   }, [ready, lake?.lake]);
+
+  // Fly to a searched place.
+  useEffect(() => {
+    if (!ready || !focus) return;
+    const [w, s, e, n] = focus.bbox;
+    map.current.fitBounds([[w, s], [e, n]], { padding: 60, duration: 1500 });
+  }, [ready, focus]);
 
   // Opacity slider.
   useEffect(() => {

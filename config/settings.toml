@@ -145,3 +145,13 @@ max_area_km2 = 400      # e.g. a 20 x 20 km box
 # The API and the worker share this SQLite file: one table of jobs ("process this lake").
 db_path = "data/orbitwatch.db"
 poll_seconds = 5        # how often the worker checks for a new job
+
+[geocode]
+# Place search ("Hussain Sagar" -> where it is), via Nominatim, OpenStreetMap's free search.
+# Its rules (https://operations.osmfoundation.org/policies/nominatim/): at most 1 request per
+# second, results cached, and every request identifies the app. Put your own contact (email
+# or project URL) in user_agent before running this for other people.
+url = "https://nominatim.openstreetmap.org/search"
+user_agent = "OrbitWatch/0.1 (open-source lake water change app)"
+max_results = 5
+margin = 0.15           # grow the found area by 15 % on each side, so the shore is inside

@@ -33,7 +33,8 @@ function YearRange({ label, value, onChange }) {
   );
 }
 
-export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClearBox, onJobDone }) {
+export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClearBox, onJobDone,
+                                     suggestedName }) {
   const [name, setName] = useState("");
   const [before, setBefore] = useState([2019, 2020]);
   const [after, setAfter] = useState([2023, 2024]);
@@ -42,6 +43,11 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
 
   const area = box ? areaKm2(box) : null;
   const running = job && (job.status === "queued" || job.status === "running");
+
+  // A place was picked in the search: fill in its name (you can still change it).
+  useEffect(() => {
+    if (suggestedName && !running) setName(suggestedName.name);
+  }, [suggestedName]);
   const problem =
     !box ? "Draw a box around the lake first." :
     area > MAX_KM2 ? `The box is ${area.toFixed(0)} km², the limit is ${MAX_KM2} km².` :

@@ -7,6 +7,7 @@
   GET  /lakes/{name}/overlay/{layer}.png   change / water_before / water_after, ready to
                                            lay on a web map
   GET  /lakes/{name}/at?lon=..&lat=..       water frequency and change at one point
+  GET  /search?q=Hussain Sagar  find a place by name (OpenStreetMap), with a ready box
   POST /jobs                   "process this box": replies at once with a job id
   GET  /jobs/{id}              queued / running (+ stage) / done / failed (+ error)
 
@@ -17,14 +18,14 @@ Once the web app is built (web/dist), the same server also serves it at http://1
 
 import json
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
-from server import db
+from server import db, geocode
 from server.overlay import LAYERS, overlay_for, values_at
 
 
@@ -97,6 +98,16 @@ def create_app(settings: dict | None = None) -> FastAPI:
         if (values := values_at(change_dir / name, lon, lat)) is None:
             raise HTTPException(404, "That point is outside this lake's area")
         return values
+
+    @app.get("/search")
+    def search_place(q: str = Query(min_length=2, max_length=200)) -> list[dict]:
+        cfg = settings["geocode"]
+        try:
+            # Tidy the text first, so "Hussain  Sagar " and "hussain sagar" share one cache entry.
+            return list(geocode.search(" ".join(q.split()).lower(), cfg["url"], cfg["user_agent"],
+                                       cfg["max_results"], cfg["margin"]))
+        except geocode.SearchError as e:
+            raise HTTPException(502, str(e))  # 502 = a service we depend on failed
 
     @app.post("/jobs", status_code=202)
     def post_job(req: JobRequest, response: Response) -> dict:

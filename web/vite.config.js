@@ -9,5 +9,5 @@ const api = "http://127.0.0.1:8000";
 
 export default defineConfig({
   plugins: [react()], // lets Vite understand JSX (HTML-like tags inside JavaScript)
-  server: { proxy: { "/lakes": api, "/jobs": api } },
+  server: { proxy: { "/lakes": api, "/jobs": api, "/search": api } },
 });

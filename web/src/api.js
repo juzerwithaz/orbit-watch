@@ -17,6 +17,7 @@ async function call(path, options) {
 export const listLakes = () => call("/lakes");
 export const getLake = (name) => call(`/lakes/${name}`);
 export const getJob = (id) => call(`/jobs/${id}`);
+export const searchPlaces = (q) => call(`/search?q=${encodeURIComponent(q)}`);
 export const getPoint = (name, lon, lat) => call(`/lakes/${name}/at?lon=${lon}&lat=${lat}`);
 export const postJob = (request) =>
   call("/jobs", {

@@ -65,7 +65,7 @@ input:not([type]), select {
 .status.failed { border-color: var(--error); }
 .status.done { border-color: #2a7a3b; }
 
-.basemap-switch { position: absolute; top: 10px; left: 10px; display: flex; gap: 4px; }
+.basemap-switch { position: absolute; bottom: 30px; left: 10px; display: flex; gap: 4px; }
 .basemap-switch button { text-transform: capitalize; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
 .basemap-switch button.selected { background: var(--ink); color: white; border-color: var(--ink); }
 
@@ -79,3 +79,18 @@ label.radio { display: flex; gap: 8px; align-items: center; margin: 0; font-size
 .ramp-labels { display: flex; justify-content: space-between; margin-top: 3px; }
 .maplibregl-popup-content { font: 13px system-ui, sans-serif; padding: 8px 12px; }
 .popup-row { display: flex; justify-content: space-between; gap: 14px; }
+
+.search { position: absolute; top: 10px; left: 10px; width: min(380px, calc(100% - 80px)); }
+.search form { display: flex; gap: 4px; }
+.search input { flex: 1; font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 6px;
+                border: 1px solid var(--line); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.search button[type="submit"] { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+.search-results { list-style: none; margin: 4px 0 0; padding: 4px; background: var(--surface);
+                  border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
+.search-results button { width: 100%; text-align: left; border: none; display: grid; gap: 1px;
+                         padding: 6px 8px; }
+.search-results button:hover { background: var(--panel); }
+.result-name { font-weight: 600; }
+.search-msg { margin: 4px 0 0; padding: 6px 10px; background: var(--surface); border-radius: 6px;
+              font-size: 13px; }
+.search-credit { margin: 3px 0 0; font-size: 10.5px; text-shadow: 0 0 3px white; }

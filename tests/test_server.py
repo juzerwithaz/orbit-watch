@@ -192,3 +192,57 @@ def test_water_layer_hides_roofs(tmp_path):
     overlay_for(tmp_path / "pond", "water_after", tmp_path / "wc.tif")
     masked = (np.array(Image.open(tmp_path / "pond" / "overlay_water_after.png"))[..., 3] > 0).sum()
     assert 0.4 < masked / full < 0.6  # about half the pond left
+
+
+# ---- place search (Nominatim is replaced by a fake: tests must not use the internet)
+
+NOMINATIM_REPLY = [{
+    "name": "Hussain Sagar", "display_name": "Hussain Sagar, Hyderabad, Telangana, India",
+    "type": "reservoir", "lon": "78.4735", "lat": "17.4239",
+    "boundingbox": ["17.4130", "17.4370", "78.4600", "78.4860"],  # south, north, west, east
+}]
+
+
+def test_search_parses_and_adds_margin(client, monkeypatch):
+    from server import geocode
+    geocode.search.cache_clear()
+    calls = []
+    monkeypatch.setattr(geocode, "_fetch", lambda url, ua: calls.append(url) or NOMINATIM_REPLY)
+    r = client.get("/search", params={"q": "Hussain  Sagar "})
+    (hit,) = r.json()
+    assert hit["name"] == "Hussain Sagar" and hit["kind"] == "reservoir"
+    west, south, east, north = hit["bbox"]
+    assert west < 78.46 and east > 78.486 and south < 17.413 and north > 17.437  # grown
+    client.get("/search", params={"q": "hussain sagar"})  # same search, different spacing
+    assert len(calls) == 1                                   # answered from the cache
+    assert "Hussain+Sagar" in calls[0] or "hussain+sagar" in calls[0]
+
+
+def test_search_failure_is_a_clear_error(client, monkeypatch):
+    from server import geocode
+    geocode.search.cache_clear()
+
+    def down(url, ua):
+        raise geocode.SearchError("place search is unavailable right now (timed out)")
+
+    monkeypatch.setattr(geocode, "_fetch", down)
+    r = client.get("/search", params={"q": "anything"})
+    assert r.status_code == 502 and "unavailable" in r.json()["detail"]
+    assert client.get("/search", params={"q": "x"}).status_code == 422  # too short
+
+
+def test_requests_are_spaced_one_second_apart(monkeypatch):
+    import time
+
+    from server import geocode
+
+    class FakeResponse:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def read(self): return b"[]"
+
+    monkeypatch.setattr(geocode.urllib.request, "urlopen", lambda req, timeout: FakeResponse())
+    start = time.monotonic()
+    geocode._fetch("http://example.invalid/a", "test")
+    geocode._fetch("http://example.invalid/b", "test")
+    assert time.monotonic() - start >= 0.95  # the second call waited its turn
