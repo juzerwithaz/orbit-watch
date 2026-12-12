@@ -18,6 +18,8 @@ import calendar
 
 import numpy as np
 
+MIN_SEEN = 0.95  # default; config/settings.toml [story] min_seen
+
 
 def month_name(month: str) -> str:
     """'2019-06' -> 'June 2019'."""
@@ -51,7 +53,7 @@ def low_spell(good: list[dict], lowest: int, limit: float) -> tuple[int, int]:
 
 
 def lake_story(monthly: list[dict], before: list[str], after: list[str],
-               min_seen: float = 0.95, low: float = 0.25, high: float = 0.75) -> list[str]:
+               min_seen: float = MIN_SEEN, low: float = 0.25, high: float = 0.75) -> list[str]:
     good = sorted((r for r in monthly if r["seen"] >= min_seen), key=lambda r: r["month"])
     if len(good) < 6:
         return ["Too few clear months to describe this lake over time."]

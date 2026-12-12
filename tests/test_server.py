@@ -160,11 +160,13 @@ def test_lake_comes_with_its_story(client, tmp_path):
     monthly = [{"month": f"{y}-{m:02d}", "water_ha": 100.0, "seen": 1.0}
                for y in (2019, 2023) for m in range(1, 13)]
     monthly[5]["water_ha"] = 5.0  # June 2019
+    monthly[0]["seen"] = 0.5      # January 2019 mostly hidden by cloud
     (folder / "summary.json").write_text(json.dumps(
         {"lake": "storylake", "before": ["2019"], "after": ["2023"], "hectares": {},
          "monthly": monthly}))
-    story = client.get("/lakes/storylake").json()["story"]
-    assert "Lowest water seen: June 2019, 5.0 ha (5% of full size)." in story
+    lake = client.get("/lakes/storylake").json()
+    assert "Lowest water seen: June 2019, 5.0 ha (5% of full size)." in lake["story"]
+    assert [r["clear"] for r in lake["monthly"][:2]] == [False, True]
 
 
 def test_point_values_and_frequency_layer(client, tmp_path):

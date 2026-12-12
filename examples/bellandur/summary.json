@@ -51,5 +51,157 @@
     "wetter": 59.2,
     "permanent water": 39.6,
     "no lasting change": 2347.7
-  }
+  },
+  "monthly": [
+    {
+      "month": "2019-01",
+      "water_ha": 134.0,
+      "seen": 0.983
+    },
+    {
+      "month": "2019-02",
+      "water_ha": 106.4,
+      "seen": 0.994
+    },
+    {
+      "month": "2019-03",
+      "water_ha": 72.4,
+      "seen": 1.0
+    },
+    {
+      "month": "2019-04",
+      "water_ha": 43.8,
+      "seen": 0.999
+    },
+    {
+      "month": "2019-05",
+      "water_ha": 66.2,
+      "seen": 0.999
+    },
+    {
+      "month": "2019-11",
+      "water_ha": 112.2,
+      "seen": 0.988
+    },
+    {
+      "month": "2020-01",
+      "water_ha": 64.2,
+      "seen": 0.977
+    },
+    {
+      "month": "2020-02",
+      "water_ha": 56.1,
+      "seen": 0.982
+    },
+    {
+      "month": "2020-03",
+      "water_ha": 40.8,
+      "seen": 0.999
+    },
+    {
+      "month": "2020-04",
+      "water_ha": 30.9,
+      "seen": 0.99
+    },
+    {
+      "month": "2020-10",
+      "water_ha": 31.5,
+      "seen": 0.971
+    },
+    {
+      "month": "2020-11",
+      "water_ha": 91.9,
+      "seen": 0.777
+    },
+    {
+      "month": "2020-12",
+      "water_ha": 41.3,
+      "seen": 0.875
+    },
+    {
+      "month": "2023-01",
+      "water_ha": 105.2,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-02",
+      "water_ha": 98.0,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-03",
+      "water_ha": 83.8,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-04",
+      "water_ha": 70.0,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-05",
+      "water_ha": 125.0,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-10",
+      "water_ha": 174.4,
+      "seen": 1.0
+    },
+    {
+      "month": "2023-11",
+      "water_ha": 144.1,
+      "seen": 0.993
+    },
+    {
+      "month": "2023-12",
+      "water_ha": 147.2,
+      "seen": 0.998
+    },
+    {
+      "month": "2024-01",
+      "water_ha": 112.1,
+      "seen": 1.0
+    },
+    {
+      "month": "2024-02",
+      "water_ha": 91.6,
+      "seen": 1.0
+    },
+    {
+      "month": "2024-03",
+      "water_ha": 80.4,
+      "seen": 1.0
+    },
+    {
+      "month": "2024-04",
+      "water_ha": 67.3,
+      "seen": 1.0
+    },
+    {
+      "month": "2024-05",
+      "water_ha": 34.5,
+      "seen": 0.971
+    },
+    {
+      "month": "2024-06",
+      "water_ha": 82.7,
+      "seen": 0.985
+    },
+    {
+      "month": "2024-10",
+      "water_ha": 121.9,
+      "seen": 0.842
+    },
+    {
+      "month": "2024-11",
+      "water_ha": 135.8,
+      "seen": 0.996
+    },
+    {
+      "month": "2024-12",
+      "water_ha": 121.4,
+      "seen": 1.0
+    }
+  ]
 }

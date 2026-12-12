@@ -97,3 +97,19 @@ label.radio { display: flex; gap: 8px; align-items: center; margin: 0; font-size
 
 /* Job timer: fixed-width digits so the numbers don't jiggle as they change. */
 .timer { float: right; margin-left: 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.history h3 { font-size: 13px; margin: 14px 0 6px; }
+.chart { position: relative; }
+.chart svg { width: 100%; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { font-size: 9.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .bar { fill: #3d84d6; }
+.chart .hidden-month { fill: #c4cad4; }
+.chart .hover-band { fill: var(--ink); opacity: 0.06; }
+.chart .break { stroke: var(--muted); stroke-width: 1.2; fill: none; }
+.chart-tip { position: absolute; top: -4px; transform: translate(-50%, -100%); white-space: nowrap;
+             background: var(--ink); color: white; font-size: 12px; padding: 4px 8px;
+             border-radius: 5px; pointer-events: none; }
+.chart-key { margin: 2px 0 4px; }
+.story { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
+.story li { margin-bottom: 3px; }

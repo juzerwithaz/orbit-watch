@@ -1,6 +1,7 @@
-// The selected lake: its numbers (which double as the change legend), the layer switch,
-// the frequency legend, and the opacity slider.
+// The selected lake: its water over time (chart + story), its numbers (which double as the
+// change legend), the layer switch, the frequency legend, and the opacity slider.
 import { CHANGE_TYPES, LAYERS, hectares, period } from "./changeTypes.js";
+import WaterChart from "./WaterChart.jsx";
 
 function FrequencyLegend() {
   // Same ramp as the map: matplotlib "Blues" from 30 % to 100 % of its range.
@@ -27,6 +28,19 @@ export default function LakeDetails({ lake, layer, onLayer, opacity, onOpacity }
         {period(lake.before)} ({months("before")} clear months) vs{" "}
         {period(lake.after)} ({months("after")} clear months)
       </p>
+
+      {lake.story.length > 0 && (
+        <div className="history">
+          <h3>Water over time</h3>
+          <WaterChart lake={lake} />
+          {/* Written by fixed rules from the measured months (pipeline/story.py). */}
+          <ul className="story">
+            {lake.story.map((line, i) => (
+              <li key={i} className={i === lake.story.length - 1 ? "muted small" : ""}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <fieldset className="layers">
         <legend className="small">Map layer</legend>

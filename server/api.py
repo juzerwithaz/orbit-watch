@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
-from pipeline.story import lake_story
+from pipeline.story import MIN_SEEN, lake_story
 from server import db, geocode
 from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
@@ -79,8 +79,12 @@ def create_app(settings: dict | None = None) -> FastAPI:
         s = summary(name)
         # Written here, not saved: changing a story rule needs no re-processing.
         # Results made before the monthly list existed get no story.
-        story = (lake_story(s["monthly"], s["before"], s["after"], **settings.get("story", {}))
-                 if "monthly" in s else [])
+        cfg, story = settings.get("story", {}), []
+        if "monthly" in s:
+            story = lake_story(s["monthly"], s["before"], s["after"], **cfg)
+            # Tell the chart which months the story trusted (cloud hid little of the lake).
+            min_seen = cfg.get("min_seen", MIN_SEEN)
+            s["monthly"] = [r | {"clear": r["seen"] >= min_seen} for r in s["monthly"]]
         # All layers share one grid, so one set of corners fits them all.
         return s | {"bbox": box_of(settings, name), "story": story,
                     "overlay_corners": overlay_for(change_dir / name),
