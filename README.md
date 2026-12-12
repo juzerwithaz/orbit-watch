@@ -126,8 +126,12 @@ Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 docker compose up --build
 ```
 
-Open http://localhost:8000. The first build takes a few minutes. Results are kept in a Docker
-volume between runs; `docker compose down -v` deletes them.
+Open http://localhost:8000. The first build takes a few minutes. The app starts with three
+example lakes (Lake Mead, Chembarambakkam, Bellandur), so there's something to explore at
+once; add your own with the search box. No account or API key is needed: the images, the
+rooftop map and the place search are all free and open. A new lake takes about an hour and
+0.2–2 GB of disk, depending on its size. Results are kept in a Docker volume between runs;
+`docker compose down -v` deletes them.
 
 ### Without Docker
 
@@ -190,6 +194,7 @@ uv run pytest
 | `labeling/` | Tools and guide for hand-labelling test squares in QGIS           |
 | `labels/`   | The hand-made labels                                               |
 | `config/`   | Settings and the built-in lake boxes                               |
+| `examples/` | Results for three lakes (~2 MB), so a fresh copy has lakes to show |
 | `tests/`    | Tests                                                              |
 | `data/`     | Downloaded and generated images (not in git)                       |
 

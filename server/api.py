@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
 from server import db, geocode
+from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
 
 
@@ -52,6 +53,8 @@ def create_app(settings: dict | None = None) -> FastAPI:
     settings = settings or load_settings()
     conn = db.connect(ROOT / settings["server"]["db_path"])
     change_dir = ROOT / settings["change"]["out_dir"]
+    if copied := install_examples(settings):
+        print(f"Added example lakes: {', '.join(copied)}")
     app = FastAPI(title="OrbitWatch", description="Detected lasting change in lake water, "
                   "from free Sentinel-2 images. Reports detected change only.")
 

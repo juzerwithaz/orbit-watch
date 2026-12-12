@@ -18,6 +18,7 @@ def settings(tmp_path):
     s["server"]["db_path"] = str(tmp_path / "test.db")
     s["change"]["out_dir"] = str(tmp_path / "change")
     s["area"]["requested_dir"] = str(tmp_path / "lakes")
+    s["server"]["examples_dir"] = ""  # start empty; examples are tested on their own
     return s
 
 
@@ -246,3 +247,26 @@ def test_requests_are_spaced_one_second_apart(monkeypatch):
     geocode._fetch("http://example.invalid/a", "test")
     geocode._fetch("http://example.invalid/b", "test")
     assert time.monotonic() - start >= 0.95  # the second call waited its turn
+
+
+def test_examples_are_installed_once_and_never_overwrite(settings, tmp_path):
+    from pathlib import Path
+
+    from server.examples import RESULT_FILES, install_examples
+
+    src = tmp_path / "examples" / "pond"
+    src.mkdir(parents=True)
+    for f in RESULT_FILES:
+        (src / f).write_text("example")
+    (src / "summary.json").write_text(json.dumps({"lake": "pond"}))
+    (src / "box.geojson").write_text("{}")
+    settings["server"]["examples_dir"] = str(tmp_path / "examples")
+
+    assert install_examples(settings) == ["pond"]
+    out = Path(settings["change"]["out_dir"]) / "pond"
+    assert (out / "change.tif").read_text() == "example"
+    assert (Path(settings["area"]["requested_dir"]) / "pond.geojson").exists()
+
+    (out / "change.tif").write_text("my own run")   # the user re-processed the lake
+    assert install_examples(settings) == []          # already there: left alone
+    assert (out / "change.tif").read_text() == "my own run"

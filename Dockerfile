@@ -43,6 +43,7 @@ COPY config/ config/
 COPY pipeline/ pipeline/
 COPY labeling/ labeling/
 COPY server/ server/
+COPY examples/ examples/
 COPY --from=web /web/dist web/dist
 
 # Don't run as root: a bug in the app can then do less damage. data/ is created here and

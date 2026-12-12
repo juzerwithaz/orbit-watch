@@ -1,0 +1,38 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "bellandur"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.64,
+              12.91
+            ],
+            [
+              77.69,
+              12.91
+            ],
+            [
+              77.69,
+              12.95
+            ],
+            [
+              77.64,
+              12.95
+            ],
+            [
+              77.64,
+              12.91
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

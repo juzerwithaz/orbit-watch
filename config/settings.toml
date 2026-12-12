@@ -153,6 +153,9 @@ max_area_km2 = 400      # e.g. a 20 x 20 km box
 # The API and the worker share this SQLite file: one table of jobs ("process this lake").
 db_path = "data/orbitwatch.db"
 poll_seconds = 5        # how often the worker checks for a new job
+# Example results shipped in git (examples/<lake>/), copied in when the API starts if that
+# lake has no results yet, so a fresh copy of the app has lakes to show. "" = don't.
+examples_dir = "examples"
 
 [geocode]
 # Place search ("Hussain Sagar" -> where it is), via Nominatim, OpenStreetMap's free search.
