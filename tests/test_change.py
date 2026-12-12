@@ -1,7 +1,23 @@
 import numpy as np
 
 from pipeline.change import (DRIER, LOST, NEW, NO_CHANGE, NODATA, PERMANENT, WETTER, classify_change,
-                             no_signal, water_frequency)
+                             monthly_water, no_signal, water_frequency)
+
+
+def test_monthly_water_counts_hectares_skips_roofs_and_reports_seen_share():
+    # 2 months on a 100 x 100 px box (100 ha); 50 px of row 0 are a roof.
+    # Month 1: 300 water px, all seen. Month 2: bottom 20 % cloudy, 100 water px in row 0.
+    water = np.zeros((2, 100, 100), bool)
+    clear = np.ones((2, 100, 100), bool)
+    water[0, :3] = True
+    water[1, 0] = True
+    clear[1, 80:] = False
+    roofs = np.zeros((100, 100), bool)
+    roofs[0, :50] = True
+    out = monthly_water(water, clear, ["2019-01", "2019-02"], roofs)
+    # 300 - 50 roof px = 250 px = 2.5 ha;  100 - 50 = 50 px = 0.5 ha
+    assert out == [{"month": "2019-01", "water_ha": 2.5, "seen": 1.0},
+                   {"month": "2019-02", "water_ha": 0.5, "seen": 0.8}]
 
 
 def test_frequency_counts_only_clear_months():

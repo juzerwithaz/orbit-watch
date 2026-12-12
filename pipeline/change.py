@@ -16,7 +16,7 @@ New, permanent and wetter water on ESA WorldCover built-up pixels is ignored (da
 look like water); lost and drier water is always kept.
 
 Writes data/change/<lake>/: frequency_before.tif, frequency_after.tif, change.tif,
-summary.json and change_map.png.
+summary.json (hectares per class, plus water area for every clear month) and change_map.png.
 
 Run:  uv run python -m pipeline.change [--lake chembarambakkam]
 """
@@ -46,6 +46,21 @@ CHANGE_NAMES = {LOST: "lost water", DRIER: "drier", NEW: "new water", WETTER: "w
 # light blue permanent). Checked: every PAIR stays distinguishable, also for colour-blind eyes.
 CHANGE_COLOURS = {LOST: "#d6453d", DRIER: "#e8a33d", NEW: "#1d4f9c", WETTER: "#21a08b",
                   PERMANENT: "#6aaee6"}
+
+
+PIXEL_HA = 100 / 10_000  # one 10 m pixel = 100 m2 = 0.01 ha
+
+
+def monthly_water(water: np.ndarray, clear: np.ndarray, months: list[str],
+                  builtup: np.ndarray | None = None) -> list[dict]:
+    """The lake's story over time: for each month, hectares of water in the whole box and the
+    share of the box we could see (seen). A month seen only 80 % is partly hidden by cloud, so
+    its water area is too low; whoever reads this list should treat it with care."""
+    if builtup is not None:
+        water = water & ~builtup  # dark roofs are not water
+    return [{"month": m, "water_ha": round(float(w.sum()) * PIXEL_HA, 1),
+             "seen": round(float(c.mean()), 3)}
+            for m, w, c in zip(months, water, clear)]
 
 
 def water_frequency(water: np.ndarray, clear: np.ndarray, min_clear: int) -> np.ndarray:
@@ -181,15 +196,16 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
     comp_dir, out_dir = lake_dir(settings, "composite", lake), lake_dir(settings, "change", lake)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    freqs, used = {}, {}
+    builtup = None
+    if cfg["ignore_water_on_builtup"]:
+        builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
+    freqs, used, monthly = {}, {}, []
     for period in ("before", "after"):
         water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold,
                                                           cfg.get("dark_floor", 0.0))
         freqs[period] = water_frequency(water, clear, cfg["min_clear_months"])
+        monthly += monthly_water(water, clear, used[period], builtup)
         print(f"{period}: {len(used[period])} clear months used ({', '.join(cfg[period])})")
-    builtup = None
-    if cfg["ignore_water_on_builtup"]:
-        builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
     change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
                              cfg["min_pixels"], builtup, cfg["shift"], cfg.get("mostly"))
 
@@ -201,11 +217,11 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
     with rasterio.open(out_dir / "change.tif", "w", **base | {"dtype": "uint8", "nodata": 0}) as dst:
         dst.write(change, 1)
 
-    hectares = 100 / 10_000  # one 10 m pixel = 100 m2 = 0.01 ha
     summary = {"lake": lake, "before": cfg["before"], "after": cfg["after"],
                "months_used": used,
-               "hectares": {n: round(float((change == c).sum() * hectares), 1)
-                            for c, n in CHANGE_NAMES.items()}}
+               "hectares": {n: round(float((change == c).sum() * PIXEL_HA), 1)
+                            for c, n in CHANGE_NAMES.items()},
+               "monthly": monthly}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     # Background: the clearest recent month.
     clearest = max(used["after"], key=lambda m: np.isfinite(
