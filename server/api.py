@@ -2,7 +2,7 @@
 (server/worker.py) does the processing.
 
   GET  /lakes                  processed lakes with their headline numbers
-  GET  /lakes/{name}           one lake's summary (hectares, months used)
+  GET  /lakes/{name}           one lake's summary (hectares, months used, its story)
   GET  /lakes/{name}/map.png   its change map (figure with 3 panels)
   GET  /lakes/{name}/overlay/{layer}.png   change / water_before / water_after, ready to
                                            lay on a web map
@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
+from pipeline.story import lake_story
 from server import db, geocode
 from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
@@ -75,10 +76,15 @@ def create_app(settings: dict | None = None) -> FastAPI:
 
     @app.get("/lakes/{name}")
     def get_lake(name: str) -> dict:
+        s = summary(name)
+        # Written here, not saved: changing a story rule needs no re-processing.
+        # Results made before the monthly list existed get no story.
+        story = (lake_story(s["monthly"], s["before"], s["after"], **settings.get("story", {}))
+                 if "monthly" in s else [])
         # All layers share one grid, so one set of corners fits them all.
-        return summary(name) | {"bbox": box_of(settings, name),
-                                "overlay_corners": overlay_for(change_dir / name),
-                                "layers": list(LAYERS)}
+        return s | {"bbox": box_of(settings, name), "story": story,
+                    "overlay_corners": overlay_for(change_dir / name),
+                    "layers": list(LAYERS)}
 
     @app.get("/lakes/{name}/map.png")
     def get_map(name: str):

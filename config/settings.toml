@@ -148,6 +148,12 @@ dark_floor = 0.001
 ignore_water_on_builtup = true
 out_dir = "data/change"
 
+[story]
+# Plain sentences about the lake over time, from its monthly water areas (pipeline/story.py).
+min_seen = 0.95         # skip months where cloud hid more than 5 % of the lake area
+low = 0.25              # "below a quarter of full size"
+high = 0.75             # "back above three quarters"
+
 [process]
 # Limits for processing a requested lake, so one request can't run for hours.
 max_area_km2 = 400      # e.g. a 20 x 20 km box

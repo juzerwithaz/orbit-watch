@@ -52,14 +52,19 @@ PIXEL_HA = 100 / 10_000  # one 10 m pixel = 100 m2 = 0.01 ha
 
 
 def monthly_water(water: np.ndarray, clear: np.ndarray, months: list[str],
-                  builtup: np.ndarray | None = None) -> list[dict]:
-    """The lake's story over time: for each month, hectares of water in the whole box and the
-    share of the box we could see (seen). A month seen only 80 % is partly hidden by cloud, so
-    its water area is too low; whoever reads this list should treat it with care."""
+                  builtup: np.ndarray | None = None,
+                  lake_area: np.ndarray | None = None) -> list[dict]:
+    """The lake's story over time: for each month, hectares of water in the whole box, and
+    `seen`: the share of the LAKE AREA (pixels that are water at least now and then) we could
+    see. Cloud or a shadow over dry hills hides no water, so only the lake area counts. A month
+    seen only 80 % has water hidden under cloud, so its area is too low; whoever reads this
+    list should treat it with care."""
     if builtup is not None:
         water = water & ~builtup  # dark roofs are not water
+    if lake_area is None or not lake_area.any():
+        lake_area = np.ones(water.shape[1:], bool)
     return [{"month": m, "water_ha": round(float(w.sum()) * PIXEL_HA, 1),
-             "seen": round(float(c.mean()), 3)}
+             "seen": round(float(c[lake_area].mean()), 3)}
             for m, w, c in zip(months, water, clear)]
 
 
@@ -199,13 +204,19 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
     builtup = None
     if cfg["ignore_water_on_builtup"]:
         builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
-    freqs, used, monthly = {}, {}, []
+    freqs, used, stacks = {}, {}, {}
     for period in ("before", "after"):
         water, clear, used[period], profile = load_period(comp_dir, cfg[period], threshold,
                                                           cfg.get("dark_floor", 0.0))
         freqs[period] = water_frequency(water, clear, cfg["min_clear_months"])
-        monthly += monthly_water(water, clear, used[period], builtup)
+        stacks[period] = water, clear
         print(f"{period}: {len(used[period])} clear months used ({', '.join(cfg[period])})")
+    # Lake area: water at least `rarely` (a quarter) of the time in either period.
+    with np.errstate(invalid="ignore"):
+        lake_area = (freqs["before"] >= cfg["rarely"]) | (freqs["after"] >= cfg["rarely"])
+    monthly = [row for period in ("before", "after")
+               for row in monthly_water(*stacks[period], used[period], builtup, lake_area)]
+    del stacks, water, clear  # both periods' stacks are big: free them now
     change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
                              cfg["min_pixels"], builtup, cfg["shift"], cfg.get("mostly"))
 

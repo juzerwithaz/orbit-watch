@@ -18,6 +18,11 @@ def test_monthly_water_counts_hectares_skips_roofs_and_reports_seen_share():
     # 300 - 50 roof px = 250 px = 2.5 ha;  100 - 50 = 50 px = 0.5 ha
     assert out == [{"month": "2019-01", "water_ha": 2.5, "seen": 1.0},
                    {"month": "2019-02", "water_ha": 0.5, "seen": 0.8}]
+    # The cloud only covers dry land outside the lake area (top half): month 2 is fully seen.
+    lake_area = np.zeros((100, 100), bool)
+    lake_area[:50] = True
+    out = monthly_water(water, clear, ["2019-01", "2019-02"], roofs, lake_area)
+    assert out[1]["seen"] == 1.0
 
 
 def test_frequency_counts_only_clear_months():

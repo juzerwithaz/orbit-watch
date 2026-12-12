@@ -153,6 +153,20 @@ def write_lake(folder):
         {"lake": folder.name, "before": ["2019"], "after": ["2023"], "hectares": {}}))
 
 
+def test_lake_comes_with_its_story(client, tmp_path):
+    folder = tmp_path / "change" / "storylake"
+    write_lake(folder)  # its summary has no monthly list: made before that existed
+    assert client.get("/lakes/storylake").json()["story"] == []
+    monthly = [{"month": f"{y}-{m:02d}", "water_ha": 100.0, "seen": 1.0}
+               for y in (2019, 2023) for m in range(1, 13)]
+    monthly[5]["water_ha"] = 5.0  # June 2019
+    (folder / "summary.json").write_text(json.dumps(
+        {"lake": "storylake", "before": ["2019"], "after": ["2023"], "hectares": {},
+         "monthly": monthly}))
+    story = client.get("/lakes/storylake").json()["story"]
+    assert "Lowest water seen: June 2019, 5.0 ha (5% of full size)." in story
+
+
 def test_point_values_and_frequency_layer(client, tmp_path):
     import numpy as np
     from PIL import Image
