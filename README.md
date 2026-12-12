@@ -1,45 +1,205 @@
 # OrbitWatch
 
-Watching Chennai's lakes from space with free Sentinel-2 satellite images: how much water
-each lake holds month by month, and (coming next) where water has been **lost to land**,
-shown on a map with a timeline.
+Find where lakes have **lost or gained water** over the years, from free Sentinel-2 satellite
+images. Search for any lake, draw a box, and OrbitWatch downloads five years of images, works
+out how often each 10 m spot was water, and maps what changed.
 
-> OrbitWatch only ever reports a **detected change**. It does not say whether anything is
-> legal or illegal: that needs official land and lease records.
+> OrbitWatch only reports a **detected change**. It does not say why water changed (rain,
+> drought, construction) or whether anything is legal: that needs official records.
 
-![The four lakes, 10 March 2024](assets/lakes.jpg)
-*Chembarambakkam, Puzhal (Red Hills), Pallikaranai marsh and Porur, 10 March 2024.*
+![Lake Mead in the web app: the red and orange "bathtub ring" is shore that dried out](assets/app_lake_mead.jpg)
+*Lake Mead (USA), 2019–2020 vs 2023–2024. Light blue: water in both periods. Red: usually
+water before, rarely now. Orange: water at least 30 points less often. The lake's level fell,
+and the ring of dried-out shore shows up all around it.*
 
-## Progress
+## What it does
 
-- [x] Search and download Sentinel-2 images for any lake (no account needed)
-- [x] Hide clouds and cloud shadows, pixel by pixel
-- [x] One clean, cloud-free image per month, with a "too cloudy" flag
-- [x] Water map without machine learning (water index), plus lake area per month
-- [x] Four lakes, with one kept aside to test on a lake the model never saw
-- [x] Cut images into small squares, pick 200 to label, and set up labelling in QGIS
-- [ ] Hand-label the 200 squares (water / sand-bare soil / built-up / other)
-- [ ] Train a U-Net (deep learning) and compare it with the simple water map
-- [ ] Detect lasting change, comparing the same month across years
-- [ ] Web app: map, timeline slider, before/after swipe, list of lakes
-- [ ] "Request a new lake" button that processes a new lake in the background
+- **Map of change** for each lake: lost water, drier, new water, wetter, permanent water,
+  with hectares for each, on a satellite or street map.
+- **"How often water" layers** for each period, and click anywhere to see that spot's numbers.
+- **Watch a new lake**: search a place by name (the box is drawn for you) or draw one by hand,
+  pick the years, and a background worker processes it. A timer shows how long it has run.
+- **One-command setup** with Docker, or run it directly with Python.
+
+| Bellandur (Bengaluru): how often each spot was water, 2023–24 | Watch a new lake: search, box drawn for you |
+|---|---|
+| ![Bellandur water frequency](assets/app_bellandur_frequency.jpg) | ![Requesting Hussain Sagar](assets/app_request.jpg) |
 
 ## How it works
 
 1. **Find images.** Search Microsoft Planetary Computer's free copy of ESA's Sentinel-2
-   archive for every image over the lake's box in a date range.
-2. **Load.** Cut out the lake's box and put all bands on one 10 m grid
-   (blue, green, red, near-infrared, two shortwave-infrared bands, and the scene
-   classification layer).
-3. **Hide clouds.** Each image comes with a layer that labels every pixel (cloud, shadow,
-   water, plants...). Clouds, shadows and thin cirrus are blanked out, plus a 30 m margin.
-4. **Monthly image.** Convert raw values to real reflectance, then take the **median** of
-   all clear looks in the month for every pixel. A cloud the mask missed is one odd bright
-   value, and the median ignores it.
-5. **Water map.** The water index MNDWI = (green - SWIR) / (green + SWIR). Water absorbs
-   shortwave infrared, so it scores above 0; land scores below. Water = MNDWI > 0.
+   archive for every image over the box (no account needed). 8 files download at once.
+2. **Hide clouds.** Each image has a layer that labels every pixel (cloud, shadow, water,
+   plants...). Clouds, shadows and thin cirrus are blanked out, plus a 30 m margin.
+3. **One clean image per month.** Convert raw values to real reflectance, then take the
+   **median** of all clear looks in the month for every pixel. Months that are mostly cloud
+   are flagged and skipped.
+4. **Water or not, each month.** The water index MNDWI = (green − SWIR) / (green + SWIR).
+   Water absorbs shortwave infrared, so it scores above 0; land scores below.
+5. **How often water.** For each pixel: water months ÷ clear months, in an early period
+   (default 2019–2020) and a recent one (2023–2024). Whole periods, not single dates, so the
+   seasons (monsoon high, summer low) and one odd month cancel out.
+6. **What changed.** Compare the two frequencies:
 
-## Results so far (Chembarambakkam, 2024)
+   | Class | Rule |
+   |---|---|
+   | lost water | water in ≥ 75 % of months before, ≤ 25 % after |
+   | new water | the reverse |
+   | permanent water | ≥ 75 % in both periods |
+   | drier / wetter | otherwise, a fall / rise of at least 30 points |
+
+   Blobs smaller than 10 pixels (0.1 ha) are dropped as noise. Dark roofs can pass the water
+   test, so on pixels ESA WorldCover calls built-up, gains are ignored; losses never are.
+
+![Lake Mead: water frequency before and after, and the change map](assets/change_lake_mead.png)
+
+## Results
+
+| Lake | Lost | Drier | New | Wetter | Permanent | What happened |
+|---|---|---|---|---|---|---|
+| Lake Mead, USA | 262 ha | 322 ha | 0.7 ha | 17 ha | 7,168 ha | Water level fell: a ring of dried-out shore |
+| Chembarambakkam, Chennai | 0 | 4 ha | 305 ha | 1,446 ha | 196 ha | Low in the 2019 drought, full again by 2023 |
+| Bellandur, Bengaluru | 0 | 17 ha | 2.6 ha | 59 ha | 22 ha | Ponds that hold water only part of the year |
+
+Lake Mead is the test for "lost water" (a lake known to have shrunk), Chembarambakkam for
+"new water" (known to have refilled). Both came out the right way round.
+
+**How good is the water map?** Tested against hand-drawn labels on a lake never used for
+tuning: about **96 % of real water is found**, and water vs not-water scores a mean IoU of
+**0.89**, as high as two human labellings agree with each other. Details: [EVAL.md](EVAL.md).
+
+## Things the data taught me
+
+- **A map can look right and still be wrong.** The first Lake Mead map showed the whole lake
+  getting "wetter". The numbers said deep water was dry in winter 2019–20. The cause: images
+  processed **before 2022 cut values below zero off** at the lowest storable number. Very
+  dark, clear water in winter falls below zero after the atmosphere correction, so its green
+  band was lost. Since 2022 those values are kept. Months where green sits at that floor now
+  count as unknown, like a cloudy month: "wetter" went from 3,166 ha to 17 ha.
+- **Ponds aren't always water.** Bellandur's ponds were water in only 35–65 % of months
+  (at times dry, at times covered in water hyacinth), below the 75 % "usually water" line,
+  so a first version drew nothing there. That's why the map has "wetter/drier" and the frequency layers.
+- **Real reflectance first.** Since 2022, ESA also adds +1000 to every raw value. It's
+  subtracted per image, by processing version, before any maths.
+- **Speed was the network, not the laptop.** The worker used 71 % of one CPU core and
+  0.9 MB/s: it was waiting on one file at a time from servers in Europe. Downloading 8 at
+  once cut a month from 4.5 minutes to 1–1.5.
+
+## Design decisions (and why)
+
+- **Rules, not the neural network, for v1.** A U-Net trained on the rules' labels matched them
+  on a fair test but didn't beat them ([EVAL.md](EVAL.md)). The rules need no GPU and are
+  easy to explain. The U-Net code stays for when there are better labels.
+- **Water frequency over two periods, not two dates.** One date is mostly about the season
+  and the weather. Frequency (as in the JRC Global Surface Water dataset) is about lasting change.
+- **Fixed threshold (MNDWI > 0), not one picked per image,** so a change in area means the
+  water changed, not the rule.
+- **Median, not average,** for monthly images: robust to clouds the mask misses.
+- **SQLite, not Postgres.** One worker and a few jobs a day don't need a database server.
+  All job code is in one file ([server/db.py](server/db.py)); several workers on several
+  machines would be the time to move to Postgres.
+- **A polled jobs table, not a message queue.** The API writes a row, the worker checks every
+  few seconds and claims the oldest job in one SQL statement, so two workers can never take
+  the same job. A stopped job goes back in the queue, and months already downloaded are skipped.
+- **Place search through our own API.** OpenStreetMap's Nominatim asks every app to identify
+  itself (which browsers can't) and to send at most 1 request per second; the API does both,
+  and remembers repeated searches.
+
+## Known limitations
+
+- **Water under floating plants looks like land** to this satellite (e.g. water hyacinth).
+  Radar (Sentinel-1) sees through plants and clouds: the natural next step.
+- **10 m pixels**: ponds a few pixels wide and the edges of any lake are mixed pixels.
+- **Box size is limited to 400 km²**, because each month is built in memory. Bigger areas
+  would need to be processed in tiles.
+- Monsoon months can be fully cloudy; a pixel needs at least 6 clear months per period.
+- Change in **built-up and bare land** is not reported: those classes aren't reliable
+  enough yet ([EVAL.md](EVAL.md)).
+
+## Run it
+
+### With Docker (easiest)
+
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```powershell
+docker compose up --build
+```
+
+Open http://localhost:8000. The first build takes a few minutes. Results are kept in a Docker
+volume between runs; `docker compose down -v` deletes them.
+
+### Without Docker
+
+Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.11) and Node.js.
+
+```powershell
+uv sync
+```
+
+```powershell
+npm --prefix web ci
+```
+
+```powershell
+npm --prefix web run build
+```
+
+Then start the API and the worker, each in its own terminal, and open http://localhost:8000:
+
+```powershell
+uv run uvicorn server.api:app
+```
+
+```powershell
+uv run python -m server.worker
+```
+
+### From the command line
+
+Process a lake without the web page (`--bbox` is west south east north, in degrees):
+
+```powershell
+uv run python -m pipeline.process_lake --name hussain_sagar --bbox 78.455 17.41 78.485 17.44
+```
+
+Re-run only the change step (no downloads), e.g. after changing a setting:
+
+```powershell
+uv run python -m pipeline.change --lake hussain_sagar
+```
+
+All settings (periods, thresholds, limits) are in [config/settings.toml](config/settings.toml).
+
+### Tests
+
+No downloads or internet needed:
+
+```powershell
+uv run pytest
+```
+
+## Layout
+
+| Folder      | What's in it                                                       |
+|-------------|--------------------------------------------------------------------|
+| `pipeline/` | Finding and loading images, cloud mask, monthly images, change     |
+| `server/`   | Web API, background worker, jobs table, map pictures, place search |
+| `web/`      | The web app (React + MapLibre)                                     |
+| `models/`   | Water maps: the simple rules and the U-Net, and how they're scored |
+| `labeling/` | Tools and guide for hand-labelling test squares in QGIS           |
+| `labels/`   | The hand-made labels                                               |
+| `config/`   | Settings and the built-in lake boxes                               |
+| `tests/`    | Tests                                                              |
+| `data/`     | Downloaded and generated images (not in git)                       |
+
+## Earlier steps
+
+Before change detection, the project built and tested the water map on four Chennai lakes:
+cloud masking, monthly images, and a hand-labelled test set.
+
+<details>
+<summary>Cloud mask, monthly images and water area (Chembarambakkam, 2024)</summary>
 
 **Cloud mask.** Left: original. Right: hidden pixels in magenta, the extra 30 m margin in cyan.
 
@@ -50,129 +210,25 @@ July, September and December are too cloudy (monsoon).
 
 ![All months of 2024](assets/monthly_grid.jpg)
 
-**Water area per month.** About 19-22 km² from February to June, lowest in August
-(~18 km²), partly back by October. Hollow dots are cloudy months where the area is undercounted.
+**Water area per month.** Hollow dots are cloudy months where the area is undercounted.
 
 ![Water area per month](assets/water_area.png)
 
-| Month | Water (km²) | Month | Water (km²) |
-|---|---|---|---|
-| Jan | 19.6 | Jul | too cloudy |
-| Feb | 21.9 | Aug | 17.8 |
-| Mar | 21.2 | Sep | too cloudy |
-| Apr | 20.6 | Oct | 19.1 |
-| May | 19.3 | Nov | 15.5 (part cloudy) |
-| Jun | 20.8 | Dec | too cloudy |
-
-**Why "MNDWI > 0".** Pixel counts by water index: land on the left, water on the right.
-The automatic Otsu threshold (orange) moves from month to month; the fixed 0 (blue) doesn't,
-so a change in area means the water changed, not the rule.
+**Why "MNDWI > 0".** The automatic Otsu threshold (orange) moves from month to month; the
+fixed 0 (blue) doesn't.
 
 ![Water index histograms](assets/mndwi_histograms.png)
 
-## Design decisions (and why)
+Labelling: 200 squares were labelled in QGIS, with water pre-drawn from the water map. How:
+[labeling/GUIDE.md](labeling/GUIDE.md).
 
-- **Real reflectance first.** Since 2022, ESA adds +1000 to every raw value. We subtract it
-  (per image, by processing version) before any maths, or the water index would be biased.
-- **Keep "unclassified" pixels.** The cloud layer's "unclassified" class traces the lake
-  shoreline (half water, half land). Masking it would delete exactly where change happens.
-- **Median, not average,** for monthly images: robust to clouds the mask misses.
-- **Fixed threshold, not Otsu,** for the water map: the same rule every month.
-- **Test on a whole lake the model never saw (Puzhal).** Neighbouring squares of one image
-  look almost the same, so a random train/test split would leak answers. Splitting by lake
-  is the strictest test and matches the app's "request a new lake" goal.
-
-## Known limitations
-
-- 10 m pixels: ponds and channels only a few pixels wide are hard; shorelines are mixed pixels.
-- Some roofs and shadows score like water in the simple water map (the U-Net should fix this).
-- Monsoon months can be almost fully cloudy; some months rest on a single clear image.
-- One year shows seasonal change only; lasting change needs several years.
-
-## Setup
-
-Needs [uv](https://docs.astral.sh/uv/) (it installs Python 3.11 for this project).
-
-```powershell
-uv sync
-```
-
-## Run
-
-Each lake is one GeoJSON box in `config/lakes/` (`chembarambakkam` is the default).
-Every command takes `--lake <name>`, and outputs go to `data/<kind>/<lake>/`.
-To add a lake, add a GeoJSON file.
-
-Search images over a lake:
-
-```powershell
-uv run python -m pipeline.search_scenes --lake puzhal
-```
-
-Build monthly cloud-free images (about 1 min per month; `--start`/`--end` for some months only):
-
-```powershell
-uv run python -m pipeline.composites --lake puzhal
-```
-
-All months in one picture:
-
-```powershell
-uv run python -m pipeline.monthly_grid --lake puzhal
-```
-
-Water map, area per month, and charts:
-
-```powershell
-uv run python -m models.mndwi_baseline --lake puzhal
-```
-
-```powershell
-uv run python -m models.baseline_charts --lake puzhal
-```
-
-Cut every lake's monthly images into 128 x 128 px squares for labelling (train/test by lake):
-
-```powershell
-uv run python -m labeling.export_patches
-```
-
-## Labelling
-
-200 squares (25 places per lake, March and August) are labelled by hand in QGIS, with water
-pre-drawn from the water map. The labels are published in `labels/` (one GeoPackage per lake,
-plus a QGIS project and `queue.csv`). How to label: [labeling/GUIDE.md](labeling/GUIDE.md).
-
-```powershell
-uv run python -m labeling.progress
-```
-
-```powershell
-uv run python -m labeling.rasterize_labels
-```
-
-## Tests
-
-No downloads needed:
-
-```powershell
-uv run pytest
-```
-
-## Layout
-
-| Folder      | What's in it                                          |
-|-------------|-------------------------------------------------------|
-| `config/`   | Lake boxes (GeoJSON) and settings                     |
-| `pipeline/` | Finding and loading images, cloud mask, monthly images |
-| `models/`   | Water maps: the simple baseline now, the U-Net later  |
-| `labeling/` | Cutting images into squares, labelling tools and guide |
-| `labels/`   | Hand-made labels (shapes), QGIS projects, label queue |
-| `tests/`    | Tests                                                 |
-| `assets/`   | Images used in this README                            |
-| `data/`     | Downloaded and generated images (not in git)          |
+</details>
 
 ## Data
 
-Contains modified Copernicus Sentinel data (2024), accessed through
-[Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/).
+- Contains modified Copernicus Sentinel data (2019–2024), accessed through
+  [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/).
+- Built-up areas: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
+  (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+- Place search: © OpenStreetMap contributors, via Nominatim.
+- Basemaps in the app: Esri World Imagery and OpenStreetMap.
