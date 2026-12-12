@@ -723,6 +723,7 @@ wheels = [
 name = "orbit-watch"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = ["dev", "ml"]
 dependencies = [
     { name = "fastapi" },
     { name = "geopandas" },
@@ -733,7 +734,6 @@ dependencies = [
     { name = "pystac-client" },
     { name = "rioxarray" },
     { name = "scipy" },
-    { name = "torch" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -741,6 +741,9 @@ dependencies = [
 dev = [
     { name = "httpx2" },
     { name = "pytest" },
+]
+ml = [
+    { name = "torch" },
 ]
 
 [package.metadata]
@@ -754,7 +757,6 @@ requires-dist = [
     { name = "pystac-client", specifier = ">=0.8" },
     { name = "rioxarray", specifier = ">=0.19.0" },
     { name = "scipy", specifier = ">=1.17.1" },
-    { name = "torch", specifier = "==2.5.1", index = "https://download.pytorch.org/whl/cu121" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.56.0" },
 ]
 
@@ -763,6 +765,7 @@ dev = [
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "pytest", specifier = ">=9.2.0" },
 ]
+ml = [{ name = "torch", specifier = "==2.5.1", index = "https://download.pytorch.org/whl/cu121" }]
 
 [[package]]
 name = "packaging"

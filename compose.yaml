@@ -1,0 +1,30 @@
+# Run the whole app with one command:   docker compose up --build
+# then open http://localhost:8000.  Stop with Ctrl+C;  docker compose down  removes the containers
+# (the data volume stays; add -v to delete it too).
+#
+# Two services from the same image: the API (web page + answers) and the worker (the slow
+# downloads). They share the "data" volume, which holds the jobs database and all results.
+
+services:
+  api:
+    build: .
+    image: orbitwatch
+    ports:
+      - "8000:8000"
+    volumes:
+      - data:/app/data
+    restart: unless-stopped
+
+  worker:
+    image: orbitwatch          # the image the api service builds
+    command: ["python", "-m", "server.worker"]
+    volumes:
+      - data:/app/data
+    depends_on:
+      - api                    # start after the api, so the image has been built
+    restart: unless-stopped    # if it crashes, start again (it requeues the interrupted job)
+
+volumes:
+  # A Docker-managed volume, not a folder on your laptop: SQLite needs real file locking,
+  # which folders shared from Windows/macOS into Docker don't reliably give.
+  data:

@@ -1,0 +1,13 @@
+# Things Docker must NOT copy into the build: big, private, or rebuilt inside the image.
+.git/
+.venv/
+.claude/
+.pytest_cache/
+**/__pycache__/
+data/
+docs/
+labels/
+assets/
+web/node_modules/
+web/dist/
+.env
