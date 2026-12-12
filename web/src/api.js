@@ -25,3 +25,4 @@ export const postJob = (request) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
+export const getWikipedia = (name) => call(`/lakes/${name}/wikipedia`);

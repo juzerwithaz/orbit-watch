@@ -169,6 +169,33 @@ def test_lake_comes_with_its_story(client, tmp_path):
     assert [r["clear"] for r in lake["monthly"][:2]] == [False, True]
 
 
+def test_wikipedia_background_none_and_failure(client, tmp_path, monkeypatch):
+    from server import wikipedia
+    write_lake(tmp_path / "change" / "pond")
+    (tmp_path / "lakes").mkdir()
+    ring = [[80.0, 13.1], [80.1, 13.1], [80.1, 13.2], [80.0, 13.2], [80.0, 13.1]]
+    (tmp_path / "lakes" / "pond.geojson").write_text(json.dumps({"type": "FeatureCollection",
+        "features": [{"type": "Feature", "properties": {},
+                      "geometry": {"type": "Polygon", "coordinates": [ring]}}]}))
+    article = {"index": 1, "title": "Pond Lake", "extract": "Pond Lake is a lake.",
+               "fullurl": "https://en.wikipedia.org/wiki/Pond_Lake",
+               "coordinates": [{"lon": 80.05, "lat": 13.15}]}
+    wikipedia.background.cache_clear()
+    monkeypatch.setattr(wikipedia, "_fetch", lambda url, ua: {"query": {"pages": [article]}})
+    assert client.get("/lakes/pond/wikipedia").json()["title"] == "Pond Lake"
+
+    wikipedia.background.cache_clear()
+    monkeypatch.setattr(wikipedia, "_fetch", lambda url, ua: {})  # no search results
+    r = client.get("/lakes/pond/wikipedia")
+    assert r.status_code == 200 and r.json() is None
+
+    def down(url, ua):
+        raise wikipedia.WikipediaError("Wikipedia is unavailable right now (timed out)")
+    wikipedia.background.cache_clear()
+    monkeypatch.setattr(wikipedia, "_fetch", down)
+    assert client.get("/lakes/pond/wikipedia").status_code == 502
+
+
 def test_point_values_and_frequency_layer(client, tmp_path):
     import numpy as np
     from PIL import Image

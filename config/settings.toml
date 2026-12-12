@@ -175,3 +175,11 @@ url = "https://nominatim.openstreetmap.org/search"
 user_agent = "OrbitWatch/0.1 (open-source lake water change app)"
 max_results = 5
 margin = 0.15           # grow the found area by 15 % on each side, so the shore is inside
+
+[wikipedia]
+# "Background from Wikipedia" for a lake: the start of its article (server/wikipedia.py).
+# Wikipedia asks API users to identify themselves too: same advice as [geocode] user_agent.
+url = "https://en.wikipedia.org/w/api.php"
+user_agent = "OrbitWatch/0.1 (open-source lake water change app)"
+sentences = 4           # how much of the article's opening to show
+max_km = 50             # the article's map point must be this close to the lake's box

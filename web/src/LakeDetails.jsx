@@ -2,6 +2,7 @@
 // change legend), the layer switch, the frequency legend, and the opacity slider.
 import { CHANGE_TYPES, LAYERS, hectares, period } from "./changeTypes.js";
 import WaterChart from "./WaterChart.jsx";
+import WikipediaBox from "./WikipediaBox.jsx";
 
 function FrequencyLegend() {
   // Same ramp as the map: matplotlib "Blues" from 30 % to 100 % of its range.
@@ -41,6 +42,7 @@ export default function LakeDetails({ lake, layer, onLayer, opacity, onOpacity }
           </ul>
         </div>
       )}
+      <WikipediaBox lake={lake.lake} />
 
       <fieldset className="layers">
         <legend className="small">Map layer</legend>

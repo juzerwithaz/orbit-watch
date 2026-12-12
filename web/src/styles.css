@@ -113,3 +113,8 @@ label.radio { display: flex; gap: 8px; align-items: center; margin: 0; font-size
 .chart-key { margin: 2px 0 4px; }
 .story { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
 .story li { margin-bottom: 3px; }
+.wiki { margin: 14px 0 4px; padding: 10px 12px; background: var(--surface);
+        border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: 6px; }
+.wiki h3 { font-size: 13px; margin: 0 0 6px; }
+.wiki p { margin: 0 0 6px; font-size: 13px; line-height: 1.45; }
+.wiki p.small { font-size: 12px; }

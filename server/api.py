@@ -7,6 +7,7 @@
   GET  /lakes/{name}/overlay/{layer}.png   change / water_before / water_after, ready to
                                            lay on a web map
   GET  /lakes/{name}/at?lon=..&lat=..       water frequency and change at one point
+  GET  /lakes/{name}/wikipedia     the start of its Wikipedia article (background, not ours)
   GET  /search?q=Hussain Sagar  find a place by name (OpenStreetMap), with a ready box
   POST /jobs                   "process this box": replies at once with a job id
   GET  /jobs/{id}              queued / running (+ stage) / done / failed (+ error)
@@ -26,7 +27,7 @@ from pydantic import BaseModel, Field
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
 from pipeline.story import MIN_SEEN, lake_story
-from server import db, geocode
+from server import db, geocode, wikipedia
 from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
 
@@ -111,6 +112,19 @@ def create_app(settings: dict | None = None) -> FastAPI:
         if (values := values_at(change_dir / name, lon, lat)) is None:
             raise HTTPException(404, "That point is outside this lake's area")
         return values
+
+    @app.get("/lakes/{name}/wikipedia")
+    def get_wikipedia(name: str) -> dict | None:
+        """The start of the lake's Wikipedia article, or null if none fits (not an error)."""
+        summary(name)
+        bbox, cfg = box_of(settings, name), settings["wikipedia"]
+        if bbox is None:
+            return None  # no box: we can't check the article is about this place
+        try:
+            return wikipedia.background(name, tuple(bbox), cfg["url"], cfg["user_agent"],
+                                        cfg["sentences"], cfg["max_km"])
+        except wikipedia.WikipediaError as e:
+            raise HTTPException(502, str(e))
 
     @app.get("/search")
     def search_place(q: str = Query(min_length=2, max_length=200)) -> list[dict]:

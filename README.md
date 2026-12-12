@@ -17,6 +17,10 @@ and the ring of dried-out shore shows up all around it.*
 - **Map of change** for each lake: lost water, drier, new water, wetter, permanent water,
   with hectares for each, on a satellite or street map.
 - **"How often water" layers** for each period, and click anywhere to see that spot's numbers.
+- **Water over time**: a month-by-month chart of each lake's water, and a few sentences written
+  from it by fixed rules, e.g. Puzhal: *"Lowest water seen: June 2019, 19 ha (1% of full size).
+  Back above three quarters of full size by December 2019."* Below it, a short background from
+  the lake's Wikipedia article, labelled as Wikipedia's text.
 - **Watch a new lake**: search a place by name (the box is drawn for you) or draw one by hand,
   pick the years, and a background worker processes it. A timer shows how long it has run.
 - **One-command setup** with Docker, or run it directly with Python.
@@ -109,11 +113,19 @@ tuning: about **96 % of real water is found**, and water vs not-water scores a m
 - **Place search through our own API.** OpenStreetMap's Nominatim asks every app to identify
   itself (which browsers can't) and to send at most 1 request per second; the API does both,
   and remembers repeated searches.
+- **The lake's story is written by rules, not an AI.** Every sentence is a measurement, so it
+  can't invent a fact or a cause: it says "lowest water seen", never "drought". Context such as
+  *why* a lake dried up comes from Wikipedia, shown as Wikipedia's text with a link.
+- **Wikipedia articles are checked, not just searched.** The title must name a water body and
+  its map point must be within 50 km of the box: "Bellandur" is also a suburb next to the lake,
+  and a search for Lake Mead also finds Lake Powell, 300 km away.
 
 ## Known limitations
 
 - **Water under floating plants looks like land** to this satellite (e.g. water hyacinth).
   Radar (Sentinel-1) sees through plants and clouds: the natural next step.
+- **The story only covers the years downloaded** (e.g. 2019–20 and 2023–24). It says so
+  instead of guessing what happened in between, and leaves out months hidden by cloud.
 - **10 m pixels**: ponds a few pixels wide and the edges of any lake are mixed pixels.
 - **Box size is limited to 400 km²**, because each month is built in memory. Bigger areas
   would need to be processed in tiles.
@@ -193,7 +205,7 @@ uv run pytest
 | Folder      | What's in it                                                       |
 |-------------|--------------------------------------------------------------------|
 | `pipeline/` | Finding and loading images, cloud mask, monthly images, change     |
-| `server/`   | Web API, background worker, jobs table, map pictures, place search |
+| `server/`   | Web API, worker, jobs table, map pictures, place search, Wikipedia |
 | `web/`      | The web app (React + MapLibre)                                     |
 | `models/`   | Water maps: the simple rules and the U-Net, and how they're scored |
 | `labeling/` | Tools and guide for hand-labelling test squares in QGIS           |
@@ -241,4 +253,5 @@ Labelling: 200 squares were labelled in QGIS, with water pre-drawn from the wate
 - Built-up areas: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
   (2021) processed by ESA WorldCover consortium (CC BY 4.0).
 - Place search: © OpenStreetMap contributors, via Nominatim.
+- Lake background text: Wikipedia, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - Basemaps in the app: Esri World Imagery and OpenStreetMap.
