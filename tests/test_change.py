@@ -94,3 +94,22 @@ def test_floor_dark_pixels_are_unknown_not_dry():
     green = np.array([0.0001, 0.0001, 0.0063, 0.20])
     #                 deep     near shore  dark water (2024)  land
     assert no_signal(green, floor=0.001).tolist() == [True, True, False, False]
+
+
+def test_mostly_water_in_both_periods_is_permanent_not_a_hole():
+    before = np.zeros((10, 10), np.float32)
+    after = before.copy()
+    before[0:3, 0:5], after[0:3, 0:5] = 0.73, 1.0   # +27 points: was a hole, now permanent
+    before[5:8, 0:5], after[5:8, 0:5] = 0.57, 1.0   # +43 points: still a real rise -> wetter
+    before[5:8, 6:10], after[5:8, 6:10] = 0.6, 0.6  # never "usually" water: stays no change
+    before[0:3, 6:10], after[0:3, 6:10] = 0.9, 0.7  # -20 points, mostly water: permanent
+    roofs = np.zeros((10, 10), bool)
+    roofs[0:3, 6:10] = True                          # ...unless it's a roof
+    out = classify_change(before, after, 0.75, 0.25, min_pixels=10, builtup=roofs, shift=0.3,
+                          mostly=0.5)
+    assert (out[0:3, 0:5] == PERMANENT).all()
+    assert (out[5:8, 0:5] == WETTER).all()
+    assert (out[5:8, 6:10] == NO_CHANGE).all()
+    assert (out[0:3, 6:10] == NO_CHANGE).all()
+    # Off by default: the old behaviour.
+    assert (classify_change(before, after, 0.75, 0.25, 10, shift=0.3)[0:3, 0:5] == NO_CHANGE).all()

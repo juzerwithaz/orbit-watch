@@ -47,6 +47,7 @@ and the ring of dried-out shore shows up all around it.*
    | new water | the reverse |
    | permanent water | ≥ 75 % in both periods |
    | drier / wetter | otherwise, a fall / rise of at least 30 points |
+   | permanent water (too) | otherwise, ≥ 50 % in both periods and ≥ 75 % in one |
 
    Blobs smaller than 10 pixels (0.1 ha) are dropped as noise. Dark roofs can pass the water
    test, so on pixels ESA WorldCover calls built-up, gains are ignored; losses never are.
@@ -57,9 +58,9 @@ and the ring of dried-out shore shows up all around it.*
 
 | Lake | Lost | Drier | New | Wetter | Permanent | What happened |
 |---|---|---|---|---|---|---|
-| Lake Mead, USA | 262 ha | 322 ha | 0.7 ha | 17 ha | 7,168 ha | Water level fell: a ring of dried-out shore |
-| Chembarambakkam, Chennai | 0 | 4 ha | 305 ha | 1,446 ha | 196 ha | Low in the 2019 drought, full again by 2023 |
-| Bellandur, Bengaluru | 0 | 17 ha | 2.6 ha | 59 ha | 22 ha | Ponds that hold water only part of the year |
+| Lake Mead, USA | 262 ha | 322 ha | 0.7 ha | 17 ha | 7,436 ha | Water level fell: a ring of dried-out shore |
+| Chembarambakkam, Chennai | 0 | 4 ha | 305 ha | 1,446 ha | 316 ha | Low in the 2019 drought, full again by 2023 |
+| Bellandur, Bengaluru | 0 | 17 ha | 2.6 ha | 59 ha | 40 ha | Ponds that hold water only part of the year |
 
 Lake Mead is the test for "lost water" (a lake known to have shrunk), Chembarambakkam for
 "new water" (known to have refilled). Both came out the right way round.
@@ -79,6 +80,10 @@ tuning: about **96 % of real water is found**, and water vs not-water scores a m
 - **Ponds aren't always water.** Bellandur's ponds were water in only 35–65 % of months
   (at times dry, at times covered in water hyacinth), below the 75 % "usually water" line,
   so a first version drew nothing there. That's why the map has "wetter/drier" and the frequency layers.
+- **Rules can leave gaps.** At Puzhal, patches that were water 65–74 % of months before and
+  100 % after were neither "permanent" (under 75 % before) nor "wetter" (a rise under 30
+  points), so they showed as holes in the middle of the lake. A last rule now counts "water
+  at least half the time in both periods, and usually in one" as permanent.
 - **Real reflectance first.** Since 2022, ESA also adds +1000 to every raw value. It's
   subtracted per image, by processing version, before any maths.
 - **Speed was the network, not the laptop.** The worker used 71 % of one CPU core and

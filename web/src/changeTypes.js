@@ -6,7 +6,7 @@ export const CHANGE_TYPES = [
   { key: "drier", colour: "#e8a33d", note: "water at least 30 points less often" },
   { key: "new water", colour: "#1d4f9c", note: "rarely water before, usually now" },
   { key: "wetter", colour: "#21a08b", note: "water at least 30 points more often" },
-  { key: "permanent water", colour: "#6aaee6", note: "usually water in both periods" },
+  { key: "permanent water", colour: "#6aaee6", note: "mostly water in both periods" },
 ];
 
 // The map layers a user can switch between (names match the API's overlay layers).

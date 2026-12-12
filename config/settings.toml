@@ -134,6 +134,9 @@ after = ["2023", "2024"]
 often = 0.75            # water in at least 75 % of clear months = "usually water"
 rarely = 0.25           # water in at most 25 % = "rarely water"
 shift = 0.30            # otherwise, a rise / fall of at least 30 points = "wetter" / "drier"
+# Still unlabelled, but water at least half the time in BOTH periods and usually (75 %) in
+# one = "permanent" too. Without this, e.g. 70 % -> 100 % is neither and looks like land.
+mostly = 0.50
 min_clear_months = 6    # a pixel needs this many clear months in a period, else "no data"
 min_pixels = 10         # drop change blobs smaller than this (10 px = 0.1 ha): noise
 # Green at or below this reflectance = too dark to measure that month: count it like a cloud. Before 2022 the images cut values below zero to 0.0001, so deep clear water in

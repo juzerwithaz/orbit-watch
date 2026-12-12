@@ -74,11 +74,16 @@ def no_signal(green: np.ndarray, floor: float) -> np.ndarray:
 
 def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely: float,
                     min_pixels: int, builtup: np.ndarray | None = None,
-                    shift: float = 1.0) -> np.ndarray:
+                    shift: float = 1.0, mostly: float | None = None) -> np.ndarray:
     """Two frequency maps -> (H, W) uint8 change codes (see CHANGE_NAMES; 0 = no data).
     builtup: optional True/False map of buildings; new, permanent and wetter water there are
     ignored (roofs that look like water), lost and drier never are.
-    shift: the smallest rise/fall in frequency counted as wetter/drier (1.0 = never)."""
+    shift: the smallest rise/fall in frequency counted as wetter/drier (1.0 = never).
+    mostly: closes a gap between the rules. A pixel that is water 65-74 % of months before and
+    100 % after is neither permanent (below `often` before) nor wetter (rise under `shift`),
+    so it would show as a hole in the lake. If it is water at least `mostly` of the time in
+    BOTH periods and `often` in at least one, it counts as permanent. Checked last, so a real
+    rise or fall still shows as wetter/drier. None = off."""
     roofs = np.zeros(before.shape, bool) if builtup is None else builtup
     out = np.full(before.shape, NO_CHANGE, np.uint8)
     with np.errstate(invalid="ignore"):  # NaN compares as False: handled below
@@ -90,7 +95,11 @@ def classify_change(before: np.ndarray, after: np.ndarray, often: float, rarely:
         unlabelled = (out == NO_CHANGE) & ~lost & ~new
         wetter = drop_small(unlabelled & (after - before >= shift) & ~roofs, min_pixels)
         drier = drop_small(unlabelled & (before - after >= shift), min_pixels)
-    out[wetter], out[drier] = WETTER, DRIER
+        steady = np.zeros(before.shape, bool)
+        if mostly is not None:
+            steady = (unlabelled & ~wetter & ~drier & ~roofs & (before >= mostly)
+                      & (after >= mostly) & ((before >= often) | (after >= often)))
+    out[wetter], out[drier], out[steady] = WETTER, DRIER, PERMANENT
     out[lost], out[new] = LOST, NEW
     out[np.isnan(before) | np.isnan(after)] = NODATA
     return out
@@ -182,7 +191,7 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
     if cfg["ignore_water_on_builtup"]:
         builtup = worldcover_for(settings, lake) == settings["auto_labels"]["worldcover_builtup"]
     change = classify_change(freqs["before"], freqs["after"], cfg["often"], cfg["rarely"],
-                             cfg["min_pixels"], builtup, cfg["shift"])
+                             cfg["min_pixels"], builtup, cfg["shift"], cfg.get("mostly"))
 
     base = profile | {"count": 1, "driver": "GTiff", "compress": "deflate"}
     for period, freq in freqs.items():
