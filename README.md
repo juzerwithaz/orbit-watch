@@ -29,6 +29,11 @@ and the ring of dried-out shore shows up all around it.*
 |---|---|
 | ![Bellandur water frequency](assets/app_bellandur_frequency.jpg) | ![Requesting Hussain Sagar](assets/app_request.jpg) |
 
+![Puzhal lake: monthly water chart, the story written from it, and Wikipedia background](assets/app_puzhal_history.jpg)
+*Puzhal (Chennai): water month by month. The chart and the sentences under it come from the
+satellite alone: 19 ha in June 2019 (1 % of its full size, the Chennai water crisis), full again
+by December. The Wikipedia box below is labelled as Wikipedia's text, not a measurement.*
+
 ## How it works
 
 1. **Find images.** Search Microsoft Planetary Computer's free copy of ESA's Sentinel-2
@@ -65,9 +70,14 @@ and the ring of dried-out shore shows up all around it.*
 | Lake Mead, USA | 262 ha | 322 ha | 0.7 ha | 17 ha | 7,436 ha | Water level fell: a ring of dried-out shore |
 | Chembarambakkam, Chennai | 0 | 4 ha | 305 ha | 1,446 ha | 316 ha | Low in the 2019 drought, full again by 2023 |
 | Bellandur, Bengaluru | 0 | 17 ha | 2.6 ha | 59 ha | 40 ha | Ponds that hold water only part of the year |
+| Puzhal, Chennai | 0.4 ha | 5.7 ha | 17 ha | 1,281 ha | 624 ha | Almost dry in mid-2019 (19 ha in June), full again by December |
+| Vihar, Mumbai | 0 | 0.4 ha | 0 | 0 | 396 ha | Protected reservoir in a national park: nothing changed |
+| Lake Nakuru, Kenya | 0 | 10 ha | 40 ha | 449 ha | 5,843 ha | A little bigger: the typical month holds 6 % more water |
 
-Lake Mead is the test for "lost water" (a lake known to have shrunk), Chembarambakkam for
-"new water" (known to have refilled). Both came out the right way round.
+Each lake tests one case, chosen because the answer was known beforehand: Lake Mead "lost
+water" (it shrank), Chembarambakkam and Puzhal "new / wetter" (both nearly dried up in 2019
+and refilled), Bellandur "partial" (seasonal ponds), and Vihar "no false alarms" (a stable,
+protected lake). All came out the right way round.
 
 **How good is the water map?** Tested against hand-drawn labels on a lake never used for
 tuning: about **96 % of real water is found**, and water vs not-water scores a mean IoU of
