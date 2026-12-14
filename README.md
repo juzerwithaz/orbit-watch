@@ -83,7 +83,9 @@ protected lake). All came out the right way round.
 
 **How good is the water map?** Tested against hand-drawn labels on a lake never used for
 tuning: about **96 % of real water is found**, and water vs not-water scores a mean IoU of
-**0.89**, as high as two human labellings agree with each other. Details: [EVAL.md](EVAL.md).
+**0.89**, as high as two human labellings agree with each other. Against an independent map
+(ESA WorldCover 2020, made with a different method), five lakes on four continents agree at
+**0.85–0.98 IoU**. Details and the two lakes that agree less, with reasons: [EVAL.md](EVAL.md).
 
 ## Things the data taught me
 

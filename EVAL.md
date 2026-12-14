@@ -70,6 +70,42 @@ mostly about *how the classes were defined*, not about the labellers' errors:
 - **Green water**: algae-covered ponds look like trees in true colour but are dark in
   near-infrared, so the water index still catches them.
 
+## A second, independent check: ESA WorldCover 2020
+
+The hand labels above cover one lake. To test more lakes, our water map was compared with
+**ESA WorldCover 2020**, a 10 m land-cover map made by a different team with a different
+method (machine learning on Sentinel-1 radar and Sentinel-2 images). Its "permanent water"
+class means water most of the year. Ours for the same year: water in at least 75 % of the
+clear months of 2020. Same year, same pixel grid.
+
+| Lake | Our water | WorldCover water | Agree (IoU) | We find | They confirm |
+|---|---|---|---|---|---|
+| Lake Mead, USA | 7,761 ha | 8,305 ha | **0.93** | 93 % | 100 % |
+| Puzhal, Chennai | 1,788 ha | 1,763 ha | **0.92** | 96 % | 95 % |
+| Vihar, Mumbai | 399 ha | 422 ha | **0.92** | 93 % | 99 % |
+| Lake Nakuru, Kenya | 6,087 ha | 6,210 ha | **0.98** | 98 % | 100 % |
+| Lake Bumbunga, Australia | 929 ha | 809 ha | **0.85** | 99 % | 86 % |
+| Chembarambakkam, Chennai | 1,147 ha | 1,097 ha | 0.64 | 80 % | 76 % |
+| Bellandur, Bengaluru | 27 ha | 25 ha | 0.26 | 42 % | 40 % |
+
+*We find: of WorldCover's water, the share we also call water. They confirm: of our water,
+the share WorldCover also calls water.*
+
+- **Five lakes on four continents agree at 0.85–0.98 IoU.** Two very different methods
+  draw nearly the same lakes.
+- **Chembarambakkam** swung from 689 to 2,163 ha within 2020, so a wide band of shore was
+  water only part of the year. The maps differ only there: the WorldCover water we leave
+  out was water in ~64 % of months by our count, just under our 75 % line, and most of our
+  extra water is shallow edge that WorldCover calls "herbaceous wetland". The two maps put
+  the "most of the year" line in different places, rather than one of them being wrong.
+- **Bellandur** has only ~25 ha of open water, much of it under water hyacinth: the
+  WorldCover water we miss is never water for us (see "Where water goes wrong").
+- **What this can't check: change.** WorldCover exists only for 2020 and 2021, and JRC
+  Global Surface Water on Planetary Computer stops at 2020, so no independent map covers
+  2023–2024. The change classes are checked by lakes whose story is known (see the README).
+
+Reproduce: `uv run python -m models.compare_worldcover`
+
 ## How it was measured
 
 - Scores are counted per pixel and added up over all squares before computing them (one

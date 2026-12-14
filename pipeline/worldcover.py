@@ -37,12 +37,14 @@ def composite_grid(settings: dict, lake: str) -> GeoBox:
         return GeoBox((src.height, src.width), src.transform, src.crs)
 
 
-def load_worldcover(settings: dict, lake: str) -> np.ndarray:
+def load_worldcover(settings: dict, lake: str, year: str | None = None) -> np.ndarray:
+    """WorldCover class codes on the lake's composite grid. year: "2020" or "2021" (the two
+    maps ESA made); default from settings."""
     wc = settings["worldcover"]
     catalog = Client.open(settings["stac"]["url"], modifier=planetary_computer.sign_inplace)
     items = list(catalog.search(collections=[wc["collection"]],
                                 intersects=load_aoi(settings, lake),
-                                datetime=wc["year"]).items())
+                                datetime=year or wc["year"]).items())
     ds = odc.stac.load(items, bands=["map"], geobox=composite_grid(settings, lake),
                        # class codes: never average them, take the nearest pixel
                        resampling="nearest", groupby="solar_day")
