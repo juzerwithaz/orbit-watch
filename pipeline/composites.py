@@ -9,12 +9,14 @@ Run:  uv run python -m pipeline.composites [--lake puzhal] [--start 2024-03-01 -
 
 import argparse
 import csv
+import time
 import warnings
 from collections import defaultdict
 
 import numpy as np
 import odc.stac
 import planetary_computer
+import rasterio.errors
 import rioxarray  # noqa: F401  (importing it adds the .rio tools to xarray objects)
 import xarray as xr
 
@@ -75,6 +77,46 @@ def build_month(items: list, settings: dict, aoi: dict) -> tuple[xr.Dataset, dic
     return composite.astype("float32"), stats
 
 
+def configure_downloads(forget_failures: bool = False) -> None:
+    """GDAL (the library under rasterio) reads the files over HTTP. cloud_defaults turns on
+    settings tuned for cloud storage (fewer, smarter requests). GDAL_HTTP_MAX_RETRY re-tries a
+    request that got a busy-server answer (e.g. 503), but NOT one that couldn't connect at all.
+
+    forget_failures: GDAL remembers a file it failed to open as "does not exist" for the rest
+    of the process, so a plain retry after a Wi-Fi drop fails at once. CPL_VSIL_CURL_NON_CACHED
+    tells it not to trust what it remembered about online (/vsicurl/) files."""
+    extra = {"CPL_VSIL_CURL_NON_CACHED": "/vsicurl/"} if forget_failures else {}
+    odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3,
+                           **extra)
+
+
+# Errors a dropped connection causes: can't open a file (RasterioIOError, also an OSError),
+# or a file cut off half-way while it is being read (WarpOperationError).
+NETWORK_ERRORS = (OSError, rasterio.errors.RasterioError)
+
+
+def build_month_retrying(items: list, settings: dict, aoi: dict) -> tuple[xr.Dataset, dict]:
+    """build_month, tried again after a network failure: wait, then retry the whole month.
+    The wait doubles each time (30 s, 60 s, 120 s), as a Wi-Fi drop can last a minute.
+    Only after the last try does the error stop the job; months already saved stay saved."""
+    tries = settings["stac"].get("retries", 3)
+    wait = settings["stac"].get("retry_wait_seconds", 30)
+    for attempt in range(tries + 1):
+        try:
+            result = build_month(items, settings, aoi)
+            if attempt:
+                configure_downloads()  # back to normal caching: faster
+            return result
+        except NETWORK_ERRORS as e:
+            if attempt == tries:
+                raise
+            pause = wait * 2 ** attempt
+            print(f"  download failed ({type(e).__name__}); trying this month again in "
+                  f"{pause} s ({attempt + 1} of {tries})")
+            time.sleep(pause)
+            configure_downloads(forget_failures=True)
+
+
 def save_cog(composite: xr.Dataset, path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # COG = a normal GeoTIFF arranged in tiles + zoomed-out copies, so a web map can
@@ -103,10 +145,7 @@ def build_composites(settings: dict, lake: str, start: str, end: str,
     out_dir = lake_dir(settings, "composite", lake)
     min_valid = settings["composite"]["min_valid_fraction"]
 
-    # GDAL (the library under rasterio) reads the files over HTTP. cloud_defaults turns on
-    # settings tuned for cloud storage (fewer, smarter requests). The retry settings re-try
-    # a failed download a few times instead of crashing on one network hiccup.
-    odc.stac.configure_rio(cloud_defaults=True, GDAL_HTTP_MAX_RETRY=5, GDAL_HTTP_RETRY_DELAY=3)
+    configure_downloads()
 
     by_month = defaultdict(list)
     for it in find_items(settings, aoi, f"{start}/{end}", sign=False):
@@ -117,7 +156,7 @@ def build_composites(settings: dict, lake: str, start: str, end: str,
     for month, items in sorted(by_month.items()):
         if skip_existing and (out_dir / f"{month}.tif").exists():
             continue
-        composite, stats = build_month(items, settings, aoi)
+        composite, stats = build_month_retrying(items, settings, aoi)
         save_cog(composite, out_dir / f"{month}.tif")
         too_cloudy = stats["valid_fraction"] < min_valid
         rows.append({"month": month, **stats, "too_cloudy": too_cloudy})

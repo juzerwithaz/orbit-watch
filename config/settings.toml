@@ -20,6 +20,10 @@ collection = "sentinel-2-l2a"
 # each file is many small requests, and each request waits for a round trip. One at a time,
 # most of the time is spent waiting; several at once overlap the waiting.
 download_threads = 8
+# A month whose download fails (e.g. Wi-Fi drops) is tried again this many times, waiting
+# retry_wait_seconds first, then twice as long each time (30, 60, 120 s).
+retries = 3
+retry_wait_seconds = 30
 
 [grid]
 # Map projection: "auto" = the UTM zone the lake lies in (Chennai: zone 44 North,
