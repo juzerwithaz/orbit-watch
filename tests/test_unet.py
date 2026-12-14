@@ -1,4 +1,8 @@
-import torch
+import pytest
+
+# The U-Net needs PyTorch (~2.5 GB). The GitHub test run skips it to stay fast;
+# on a laptop with the "ml" group installed these tests run as normal.
+torch = pytest.importorskip("torch")
 
 from models.unet import UNet, count_parameters
 

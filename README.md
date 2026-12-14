@@ -1,5 +1,7 @@
 # OrbitWatch
 
+[![tests](https://github.com/juzerwithaz/orbit-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/juzerwithaz/orbit-watch/actions/workflows/tests.yml)
+
 Find where lakes have **lost or gained water** over the years, from free Sentinel-2 satellite
 images. Search for any lake, draw a box, and OrbitWatch downloads five years of images, works
 out how often each 10 m spot was water, and maps what changed.
@@ -209,6 +211,8 @@ No downloads or internet needed:
 ```powershell
 uv run pytest
 ```
+
+GitHub runs the same tests and builds the web app after every push ([.github/workflows/tests.yml](.github/workflows/tests.yml)). It skips the two U-Net test files there, to avoid downloading PyTorch (2.5 GB).
 
 ## Layout
 
