@@ -91,8 +91,9 @@ def history(read_echo, months: list[str], truth: dict, zone: np.ndarray) -> dict
     truth            {month: (water, clear)} from the optical images, clear months only
     zone             True where the lake can be: only these pixels are looked at
 
-    Returns {"error": typical error as a share of the lake's full size, "tested_months",
-    "rule", "monthly": [{"month", "water_ha"}]}, or None if there is too little to learn."""
+    Returns {"error": typical (median) error as a share of the lake's full size,
+    "worst_error": that of the worst month, "tested_months", "rule",
+    "monthly": [{"month", "water_ha"}]}, or None if there is too little to learn."""
     def echo(month):
         return smooth(read_echo(month))[:, zone]
 
@@ -121,7 +122,8 @@ def history(read_echo, months: list[str], truth: dict, zone: np.ndarray) -> dict
             errors.append(abs(found - truth[month][0][zone].sum()) / full)
     if not errors:
         return None
-    return {"error": round(float(np.median(errors)), 3), "tested_months": len(errors),
+    return {"error": round(float(np.median(errors)), 3),
+            "worst_error": round(float(max(errors)), 3), "tested_months": len(errors),
             "rule": rule, "monthly": monthly}
 
 
@@ -202,7 +204,8 @@ def run_radar(settings: dict, lake: str, progress=print) -> dict:
     good = bool(result) and result["error"] <= settings["radar"]["max_error"]
     summary["radar"] = {"used": good} | (result or {})
     (folder / "summary.json").write_text(json.dumps(summary, indent=2))
-    print(f"Radar: typical error {result['error']:.1%} of full size over "
+    print(f"Radar: typical error {result['error']:.1%} of full size "
+          f"(worst month {result['worst_error']:.0%}) over "
           f"{result['tested_months']} clear months, {'used' if good else 'NOT used'}"
           if result else "Radar: too little to learn from, not used")
 

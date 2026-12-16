@@ -19,10 +19,11 @@ function FrequencyLegend() {
 function RadarNote({ radar }) {
   if (!radar) return null;
   const error = `${Math.round(radar.error * 100)} % of full size`;
+  const worst = `${Math.round(radar.worst_error * 100)} %`;
   return (
     <p className="muted small">
       {radar.used
-        ? `Radar was checked against ${radar.tested_months} clear photos here: typical error ${error}.`
+        ? `Radar was checked against ${radar.tested_months} clear photos here: typically ${error} apart, ${worst} in the worst month.`
         : radar.tested_months
           ? `Radar is not used for this lake: checked against ${radar.tested_months} clear photos, it was typically off by ${error}.`
           : "Radar is not used for this lake: too few clear photos to check it against."}

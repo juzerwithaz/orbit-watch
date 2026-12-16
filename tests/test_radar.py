@@ -62,6 +62,7 @@ def test_history_measures_a_cloudy_month_and_reports_its_error():
     truth = {m: (p, np.ones_like(p)) for m, p in ponds.items() if m != hidden}
     out = history(echoes.get, list(echoes), truth, np.ones((60, 60), bool))
     assert out["tested_months"] == 4 and out["error"] < 0.05
+    assert out["error"] <= out["worst_error"] < 0.1
     row = next(r for r in out["monthly"] if r["month"] == hidden)
     assert abs(row["water_ha"] - ponds[hidden].sum() / 100) < 1.5
 
