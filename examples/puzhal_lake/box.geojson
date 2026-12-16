@@ -1,0 +1,38 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "puzhal_lake"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              80.12285,
+              13.12581
+            ],
+            [
+              80.20345,
+              13.12581
+            ],
+            [
+              80.20345,
+              13.20411
+            ],
+            [
+              80.12285,
+              13.20411
+            ],
+            [
+              80.12285,
+              13.12581
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

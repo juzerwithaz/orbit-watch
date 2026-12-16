@@ -2,9 +2,14 @@
 
 [![tests](https://github.com/juzerwithaz/orbit-watch/actions/workflows/tests.yml/badge.svg)](https://github.com/juzerwithaz/orbit-watch/actions/workflows/tests.yml)
 
-Find where lakes have **lost or gained water** over the years, from free Sentinel-2 satellite
-images. Search for any lake, draw a box, and OrbitWatch downloads five years of images, works
-out how often each 10 m spot was water, and maps what changed.
+Find where lakes have **lost or gained water** over the years, from free satellite data.
+Search for any lake, draw a box, and OrbitWatch maps what changed and plays the lake month by
+month: from **photos (Sentinel-2)** when the sky was clear, and from **radar (Sentinel-1), which
+sees through cloud,** when it wasn't.
+
+![Puzhal lake drying up in 2019 and filling again, month by month](assets/puzhal_timelapse.webp)
+*Puzhal, Chennai, 2019 to 2020: nearly dry in the June 2019 water crisis, full again by December.
+October and November were hidden by monsoon cloud; radar shows the lake filling up.*
 
 > OrbitWatch only reports a **detected change**. It does not say why water changed (rain,
 > drought, construction) or whether anything is legal: that needs official records.
@@ -19,8 +24,9 @@ and the ring of dried-out shore shows up all around it.*
 - **Map of change** for each lake: lost water, drier, new water, wetter, permanent water,
   with hectares for each, on a satellite or street map.
 - **"How often water" layers** for each period, and click anywhere to see that spot's numbers.
-- **Water over time**: a month-by-month chart of each lake's water, and a few sentences written
-  from it by fixed rules, e.g. Puzhal: *"Lowest water seen: June 2019, 19 ha (1% of full size).
+- **Play through time**: press play, or drag along the time bar, and the map shows each month from
+  2019 to 2024 with its shoreline drawn in. Solid bars are clear photos, hollow bars are radar.
+- **The lake's story**: a few sentences written from those months by fixed rules, e.g. Puzhal: *"Lowest water seen: June 2019, 19 ha (1% of full size).
   Back above three quarters of full size by December 2019."* Below it, a short background from
   the lake's Wikipedia article, labelled as Wikipedia's text.
 - **Watch a new lake**: search a place by name (the box is drawn for you) or draw one by hand,
@@ -31,10 +37,9 @@ and the ring of dried-out shore shows up all around it.*
 |---|---|
 | ![Bellandur water frequency](assets/app_bellandur_frequency.jpg) | ![Requesting Hussain Sagar](assets/app_request.jpg) |
 
-![Puzhal lake: monthly water chart, the story written from it, and Wikipedia background](assets/app_puzhal_history.jpg)
-*Puzhal (Chennai): water month by month. The chart and the sentences under it come from the
-satellite alone: 19 ha in June 2019 (1 % of its full size, the Chennai water crisis), full again
-by December. The Wikipedia box below is labelled as Wikipedia's text, not a measurement.*
+| June 2019: a clear photo of a nearly dry lake | November 2019: radar, through the monsoon cloud |
+|---|---|
+| ![Puzhal in June 2019](assets/app_puzhal_photo.jpg) | ![Puzhal in November 2019](assets/app_puzhal_radar.jpg) |
 
 ## How it works
 
@@ -62,6 +67,14 @@ by December. The Wikipedia box below is labelled as Wikipedia's text, not a meas
 
    Blobs smaller than 10 pixels (0.1 ha) are dropped as noise. Dark roofs can pass the water
    test, so on pixels ESA WorldCover calls built-up, gains are ignored; losses never are.
+7. **Radar for the months in the dark.** Radar sends its own microwaves, so cloud doesn't matter.
+   Still water reflects the pulse away like a mirror and looks dark; land scatters it back.
+   How dark depends on the lake, so nothing is typed in by hand:
+   - the lake's own clear photos teach the rule (a linear discriminant on the two radar channels)
+   - the rule is tested on **years it has never seen**, against the photos of those years
+   - only if the typical error is under 10 % of the lake's full size is radar used at all
+8. **Radar checks the photos too.** If radar and the months on both sides all contradict a photo,
+   the photo is dropped and the story says so.
 
 ![Lake Mead: water frequency before and after, and the change map](assets/change_lake_mead.png)
 
@@ -87,8 +100,24 @@ tuning: about **96 % of real water is found**, and water vs not-water scores a m
 (ESA WorldCover 2020, made with a different method), five lakes on four continents agree at
 **0.85–0.98 IoU**. Details and the two lakes that agree less, with reasons: [EVAL.md](EVAL.md).
 
+**How good is the radar?** Measured on years it had never seen, its water area is typically
+within **3–8 % of the lake's full size** on seven of eight lakes. On the eighth, the salt lake
+Bumbunga, it is off by 28 %, so the app refuses to use it there. A blind test came for free: Lake
+Mead has no photos here for 2021–2022, yet radar shows it shrinking from about 7,900 to
+6,500–7,000 ha by late 2022, the year the lake really hit its record low. Table and weak spots:
+[EVAL.md](EVAL.md).
+
 ## Things the data taught me
 
+- **The second sensor caught the first one lying.** The app used to say Vihar's lowest water was
+  128 ha in June 2020. Radar said 358 ha. The photo turned out to be thin cloud that the cloud mask
+  had missed, covering two thirds of the lake. Chembarambakkam had one such photo too, and Nakuru
+  two. But radar isn't simply "right": in the 2019 drought it took smooth, dry lake bed for water.
+  So a photo is only overruled when radar **and** the neighbouring months disagree with it: a real
+  drought lasts longer than one month, a cloud doesn't.
+- **Every sensor has its own cloud.** For radar it's wind: waves scatter the pulse back, and windy
+  water looks like land. Lake Mead "lost" 3,000 ha for single months that way. Such one-month dips
+  now count as unknown.
 - **A map can look right and still be wrong.** The first Lake Mead map showed the whole lake
   getting "wetter". The numbers said deep water was dry in winter 2019–20. The cause: images
   processed **before 2022 cut values below zero off** at the lowest storable number. Very
@@ -136,10 +165,11 @@ tuning: about **96 % of real water is found**, and water vs not-water scores a m
 
 ## Known limitations
 
-- **Water under floating plants looks like land** to this satellite (e.g. water hyacinth).
-  Radar (Sentinel-1) sees through plants and clouds: the natural next step.
-- **The story only covers the years downloaded** (e.g. 2019–20 and 2023–24). It says so
-  instead of guessing what happened in between, and leaves out months hidden by cloud.
+- **Water under floating plants looks like land** to both satellites (e.g. water hyacinth).
+- **Radar is weakest when a lake is nearly dry**: a smooth, dry or muddy lake bed looks like water
+  to it. On windy days it sees too little water. So the "lowest water" is only ever claimed from a clear photo, and every lake shows its
+  typical and its worst radar error.
+- **The change map itself uses photos only.** Radar fills the time bar and the story.
 - **10 m pixels**: ponds a few pixels wide and the edges of any lake are mixed pixels.
 - **Box size is limited to 400 km²**, because each month is built in memory. Bigger areas
   would need to be processed in tiles.
@@ -157,10 +187,10 @@ Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 docker compose up --build
 ```
 
-Open http://localhost:8000. The first build takes a few minutes. The app starts with three
-example lakes (Lake Mead, Chembarambakkam, Bellandur), so there's something to explore at
+Open http://localhost:8000. The first build takes a few minutes. The app starts with five
+example lakes, three of them (Puzhal, Vihar, Bellandur) with every monthly picture, so there's something to explore at
 once; add your own with the search box. No account or API key is needed: the images, the
-rooftop map and the place search are all free and open. A new lake takes about an hour and
+rooftop map and the place search are all free and open. A new lake takes a bit over an hour and
 0.2–2 GB of disk, depending on its size. Results are kept in a Docker volume between runs;
 `docker compose down -v` deletes them.
 
@@ -198,10 +228,15 @@ Process a lake without the web page (`--bbox` is west south east north, in degre
 uv run python -m pipeline.process_lake --name hussain_sagar --bbox 78.455 17.41 78.485 17.44
 ```
 
-Re-run only the change step (no downloads), e.g. after changing a setting:
+Re-run only the change step (no downloads), e.g. after changing a setting, then the radar step,
+which adds radar to the new result and draws the monthly pictures:
 
 ```powershell
 uv run python -m pipeline.change --lake hussain_sagar
+```
+
+```powershell
+uv run python -m pipeline.radar --lake hussain_sagar
 ```
 
 All settings (periods, thresholds, limits) are in [config/settings.toml](config/settings.toml).
@@ -220,14 +255,14 @@ GitHub runs the same tests and builds the web app after every push ([.github/wor
 
 | Folder      | What's in it                                                       |
 |-------------|--------------------------------------------------------------------|
-| `pipeline/` | Finding and loading images, cloud mask, monthly images, change     |
+| `pipeline/` | Finding and loading images, cloud mask, change, radar, monthly pictures |
 | `server/`   | Web API, worker, jobs table, map pictures, place search, Wikipedia |
 | `web/`      | The web app (React + MapLibre)                                     |
 | `models/`   | Water maps: the simple rules and the U-Net, and how they're scored |
 | `labeling/` | Tools and guide for hand-labelling test squares in QGIS           |
 | `labels/`   | The hand-made labels                                               |
 | `config/`   | Settings and the built-in lake boxes                               |
-| `examples/` | Results for three lakes (~2 MB), so a fresh copy has lakes to show |
+| `examples/` | Results for five lakes (17 MB), so a fresh copy has lakes to show |
 | `tests/`    | Tests                                                              |
 | `data/`     | Downloaded and generated images (not in git)                       |
 
@@ -264,7 +299,7 @@ Labelling: 200 squares were labelled in QGIS, with water pre-drawn from the wate
 
 ## Data
 
-- Contains modified Copernicus Sentinel data (2019–2024), accessed through
+- Contains modified Copernicus Sentinel-1 and Sentinel-2 data (2019–2024), accessed through
   [Microsoft Planetary Computer](https://planetarycomputer.microsoft.com/).
 - Built-up areas: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
   (2021) processed by ESA WorldCover consortium (CC BY 4.0).

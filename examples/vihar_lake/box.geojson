@@ -1,0 +1,38 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "vihar_lake"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              72.89586,
+              19.13482
+            ],
+            [
+              72.92594,
+              19.13482
+            ],
+            [
+              72.92594,
+              19.17462
+            ],
+            [
+              72.89586,
+              19.17462
+            ],
+            [
+              72.89586,
+              19.13482
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

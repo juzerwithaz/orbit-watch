@@ -93,7 +93,7 @@ the share WorldCover also calls water.*
 
 - **Five lakes on four continents agree at 0.85–0.98 IoU.** Two very different methods
   draw nearly the same lakes.
-- **Chembarambakkam** swung from 689 to 2,163 ha within 2020, so a wide band of shore was
+- **Chembarambakkam** swung from 1,112 to 2,163 ha within 2020, so a wide band of shore was
   water only part of the year. The maps differ only there: the WorldCover water we leave
   out was water in ~64 % of months by our count, just under our 75 % line, and most of our
   extra water is shallow edge that WorldCover calls "herbaceous wetland". The two maps put
@@ -105,6 +105,43 @@ the share WorldCover also calls water.*
   2023–2024. The change classes are checked by lakes whose story is known (see the README).
 
 Reproduce: `uv run python -m models.compare_worldcover`
+
+## Radar: how well does it measure the cloudy months?
+
+Radar (Sentinel-1) measures the months that cloud hid from the photos. Each lake's clear photos
+teach a rule that tells water from land by the strength of the echo (Fisher's linear discriminant
+on the VV and VH channels). Each year is then measured with a rule learned from the **other years
+only**, and compared with that year's photos.
+
+| Lake | Clear months tested | Typical error | Worst month | Used? |
+|---|---|---|---|---|
+| Lake Mead, USA | 34 | **3.0 %** | 56 % | yes |
+| Marina, Chennai | 26 | **3.8 %** | 22 % | yes |
+| Lake Nakuru, Kenya | 47 | **3.8 %** | 32 % | yes |
+| Vihar, Mumbai | 30 | **4.7 %** | 51 % | yes |
+| Puzhal, Chennai | 33 | **5.5 %** | 36 % | yes |
+| Chembarambakkam, Chennai | 37 | **6.1 %** | 27 % | yes |
+| Bellandur, Bengaluru | 27 | **8.3 %** | 38 % | yes |
+| Lake Bumbunga, Australia | 47 | 28.0 % | 90 % | **no** |
+
+*Error: difference in water area, as a share of the lake's full size. Typical = median.*
+
+The limit for using radar (10 %) was set before these results were known. The worst months have
+three causes, all checked by looking at the pictures:
+
+- **The photo was wrong, not the radar.** Vihar, June 2020 (51 %): thin cloud the cloud mask missed.
+  The same at Chembarambakkam (September 2020) and Nakuru (April 2023, November 2024). These four
+  photos are no longer used: radar and the months on both sides all contradict them.
+- **Wind.** Lake Mead, November 2024 (photo 7,478 ha, radar 4,385 ha): waves scatter the pulse back,
+  so the whole lake turns as grey as land. A one-month radar dip now counts as "not known".
+- **A dry lake bed.** Puzhal, June 2019 (photo 19 ha, radar 381 ha): smooth mud reflects like water.
+  So the story only names a "lowest month" from a clear photo.
+
+Limits: the photos are the only truth here, so this measures agreement, not absolute accuracy.
+The rule for a doubtful photo was tightened after seeing Nakuru, so those two cases are not an
+independent test of it.
+
+Reproduce: `uv run python -m pipeline.radar --lake puzhal_lake`
 
 ## How it was measured
 
