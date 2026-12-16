@@ -53,7 +53,7 @@ def low_spell(good: list[dict], lowest: int, limit: float) -> tuple[int, int]:
     return start, end
 
 
-DISAGREE = 0.25  # share of full size: well above radar's own typical error
+DISAGREE = 4  # "by a lot" = four times the lake's own typical radar error
 
 
 def timeline(summary: dict, min_seen: float = MIN_SEEN) -> list[dict]:
@@ -65,7 +65,10 @@ def timeline(summary: dict, min_seen: float = MIN_SEEN) -> list[dict]:
     one month. Such a photo is overruled only if radar AND the months on both sides contradict
     it, by a lot and in the same direction. Radar alone is not enough: a dry, smooth lake bed
     can look like water to it, so a real drought (which lasts) must win. The overruled row
-    keeps the photo's number as "photo_ha"."""
+    keeps the photo's number as "photo_ha".
+
+    Wind is radar's own cloud: waves scatter the pulse back, so water looks like land. A radar
+    area far below the months on both sides is therefore "not known"."""
     photo = {r["month"]: r["water_ha"] for r in summary["monthly"] if r["seen"] >= min_seen}
     result = summary.get("radar") or {}
     radar = {r["month"]: r["water_ha"] for r in result["monthly"]} if result.get("used") else {}
@@ -78,12 +81,17 @@ def timeline(summary: dict, min_seen: float = MIN_SEEN) -> list[dict]:
         rows.append({"month": month, "water_ha": photo.get(month, radar.get(month)),
                      "source": source})
     if radar and photo:
-        limit = DISAGREE * float(np.percentile(list(photo.values()), 90))
+        full = float(np.percentile(list(photo.values()), 90))
+        limit = DISAGREE * result["error"] * full
         for left, row, right in zip(rows, rows[1:], rows[2:]):
-            if row["source"] != "photo" or None in (left["source"], right["source"]):
+            if None in (left["source"], row["source"], right["source"]):
                 continue
-            mine = row["water_ha"]
-            others = [radar.get(row["month"], mine), left["water_ha"], right["water_ha"]]
+            mine, around = row["water_ha"], [left["water_ha"], right["water_ha"]]
+            if row["source"] == "radar":
+                if min(around) - mine > limit:
+                    row |= {"water_ha": None, "source": None}
+                continue
+            others = [radar.get(row["month"], mine), *around]
             if min(others) - mine > limit or mine - max(others) > limit:
                 row |= {"water_ha": others[0], "source": "radar", "photo_ha": mine}
     return rows

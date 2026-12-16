@@ -72,7 +72,7 @@ def with_radar(areas: dict, radar: dict, used=True):
 
 
 def test_timeline_prefers_clear_photos_and_fills_the_rest_with_radar():
-    rows = timeline(with_radar({"2019-01": 900.0}, {"2019-01": 1.0, "2019-06": 300.0}), 0.95)
+    rows = timeline(with_radar({"2019-01": 900.0}, {"2019-01": 1.0, "2019-06": 300.0, "2019-07": 300.0}), 0.95)
     by_month = {r["month"]: r for r in rows}
     assert len(rows) == 72  # 2019-2024 without a hole: radar also covers 2021-2022
     assert by_month["2019-01"] == {"month": "2019-01", "water_ha": 900.0, "source": "photo"}
@@ -132,3 +132,20 @@ def test_a_slow_recovery_that_radar_followed_is_not_called_unmeasured():
     data = with_radar({**half, "2020-02": 50.0, "2020-03": 60.0}, {**half, "2020-02": 50.0})
     story = lake_story(timeline(data, 0.95), BEFORE, AFTER, radar_error=0.07)
     assert "Back above three quarters of full size by January 2022." in story
+
+
+def test_the_limit_for_a_doubtful_photo_follows_the_lakes_own_radar_error():
+    """Nakuru: a photo 20 % too low is suspicious where radar is typically 4 % off, but not
+    where it is typically 8 % off."""
+    for error, source in ((0.04, "radar"), (0.08, "photo")):
+        data = with_radar({"2020-02": 800.0}, {})
+        data["radar"]["error"] = error
+        assert timeline(data, 0.95)[13]["source"] == source
+
+
+def test_a_one_month_radar_dip_is_wind_not_drought():
+    """Lake Mead: waves scatter the pulse back, so windy water looks like land to radar."""
+    rows = timeline(with_radar({}, {"2021-06": 400.0, "2022-06": 300.0, "2022-07": 350.0}), 0.95)
+    by_month = {r["month"]: r for r in rows}
+    assert by_month["2021-06"] == {"month": "2021-06", "water_ha": None, "source": None}
+    assert by_month["2022-06"]["water_ha"] == 300.0  # two months in a row: believed
