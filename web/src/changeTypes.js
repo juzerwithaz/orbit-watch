@@ -10,11 +10,7 @@ export const CHANGE_TYPES = [
 ];
 
 // The map layers a user can switch between (names match the API's overlay layers).
-export const LAYERS = [
-  { key: "change", label: "Detected change" },
-  { key: "water_before", label: "How often water: before" },
-  { key: "water_after", label: "How often water: after" },
-];
+export const LAYERS = ["change", "water_before", "water_after"];
 
 export const hectares = (ha) =>
   `${ha.toLocaleString("en", { maximumFractionDigits: ha < 10 ? 1 : 0 })} ha`;
@@ -22,3 +18,16 @@ export const hectares = (ha) =>
 export const period = (years) => (years.length > 1 ? `${years[0]}–${years.at(-1)}` : years[0]);
 
 export const percent = (share) => (share === null ? "not seen clearly" : `${Math.round(share * 100)} % of months`);
+
+// "lake_mead" -> "Lake Mead"
+export const title = (name) => name.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+// "2019-06" -> "June 2019" (UTC, so no time zone can shift it into May)
+export const monthLabel = (month) =>
+  new Date(`${month}-01`).toLocaleDateString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+// One month of the timeline in words.
+export const monthNote = (row) =>
+  row.source === "photo" ? `${hectares(row.water_ha)}, seen in a clear photo` :
+  row.source === "radar" ? `about ${hectares(row.water_ha)}, measured by radar` :
+  "hidden by cloud, not known";

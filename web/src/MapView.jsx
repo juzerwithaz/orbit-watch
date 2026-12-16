@@ -44,7 +44,7 @@ const toBox = (a, b) => [
   Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat),
 ];
 
-export default function MapView({ lake, layer, overlayVersion, opacity, basemap, drawing, box,
+export default function MapView({ lake, picture, smooth, opacity, basemap, drawing, box,
                                   focus, onBoxDrawn, onPointClick }) {
   const container = useRef(null);
   const map = useRef(null);
@@ -79,9 +79,9 @@ export default function MapView({ lake, layer, overlayVersion, opacity, basemap,
     m.on("load", () => {
       m.addSource("box", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "box-fill", type: "fill", source: "box",
-                   paint: { "fill-color": "#ffd400", "fill-opacity": 0.12 } });
+                   paint: { "fill-color": "#ffd640", "fill-opacity": 0.12 } });
       m.addLayer({ id: "box-line", type: "line", source: "box",
-                   paint: { "line-color": "#ffd400", "line-width": 2 } });
+                   paint: { "line-color": "#ffd640", "line-width": 2 } });
       setReady(true);
     });
     // A click (when not drawing a box) asks the API for that spot's numbers and shows them
@@ -103,25 +103,29 @@ export default function MapView({ lake, layer, overlayVersion, opacity, basemap,
     }
   }, [ready, basemap]);
 
-  // The chosen layer's picture for the selected lake, laid on the map at its 4 corners.
-  // (One MapLibre layer called "result"; switching layers swaps the picture in it.)
+  // The picture to show for the selected lake (a layer, or one month), laid on the map at its
+  // 4 corners. One MapLibre layer called "result": swapping the picture in it keeps the old
+  // one on screen until the new one has loaded, so playing through time doesn't flicker.
   useEffect(() => {
     if (!ready) return;
     const m = map.current;
-    if (m.getLayer("result")) m.removeLayer("result");
-    if (m.getSource("result")) m.removeSource("result");
-    if (!lake) return;
-    m.addSource("result", {
-      type: "image",
-      // ?v= changes when a job re-processes the lake, so the browser can't show an old copy.
-      url: `/lakes/${lake.lake}/overlay/${layer}.png?v=${overlayVersion}`,
-      coordinates: lake.overlay_corners,
-    });
+    if (!picture) {
+      if (m.getLayer("result")) m.removeLayer("result");
+      if (m.getSource("result")) m.removeSource("result");
+      return;
+    }
+    const image = { url: picture, coordinates: lake.overlay_corners };
+    if (m.getSource("result")) {
+      m.getSource("result").updateImage(image);
+      m.setPaintProperty("result", "raster-resampling", smooth ? "linear" : "nearest");
+      return;
+    }
+    m.addSource("result", { type: "image", ...image });
     // Insert below the drawn box, so the box stays visible on top.
     m.addLayer({ id: "result", type: "raster", source: "result",
-                 paint: { "raster-resampling": "nearest", "raster-fade-duration": 0,
+                 paint: { "raster-resampling": smooth ? "linear" : "nearest", "raster-fade-duration": 0,
                           "raster-opacity": opacity } }, "box-fill");
-  }, [ready, lake, layer, overlayVersion]);
+  }, [ready, lake, picture]);
 
   // Fly to a lake when a different one is selected (not when only the layer changes).
   useEffect(() => {
@@ -142,7 +146,7 @@ export default function MapView({ lake, layer, overlayVersion, opacity, basemap,
     if (ready && map.current.getLayer("result")) {
       map.current.setPaintProperty("result", "raster-opacity", opacity);
     }
-  }, [ready, lake, opacity]);
+  }, [ready, picture, opacity]);
 
   // The request box (drawn, or being drawn).
   useEffect(() => {

@@ -62,6 +62,7 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   const [after, setAfter] = useState([2023, 2024]);
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
+  const [open, setOpen] = useState(false);
 
   // On page load: pick up the job we were following before the reload, if any.
   useEffect(() => {
@@ -76,6 +77,10 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   useEffect(() => {
     if (suggestedName && !running) setName(suggestedName.name);
   }, [suggestedName]);
+  // A box on the map or a running job belongs to this form: open it so you can see it.
+  useEffect(() => {
+    if (box || drawing || running) setOpen(true);
+  }, [box, drawing, running]);
   const problem =
     !box ? "Draw a box around the lake first." :
     area > MAX_KM2 ? `The box is ${area.toFixed(0)} km², the limit is ${MAX_KM2} km².` :
@@ -111,8 +116,8 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   }, [running, job?.id]);
 
   return (
-    <section>
-      <h2>Watch a new lake</h2>
+    <details className="request" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Watch a new lake</summary>
       <div className="row">
         {drawing ? (
           <button type="button" onClick={onCancelDraw}>Cancel drawing</button>
@@ -123,6 +128,7 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
         )}
         {box && !drawing && <button type="button" className="link" onClick={onClearBox}>Clear</button>}
       </div>
+      {!box && !drawing && <p className="muted small">Search for a lake on the map, or draw a box around it yourself.</p>}
       {drawing && <p className="muted small">Click one corner on the map, then the opposite corner.</p>}
       {box && !drawing && <p className="muted small">Box: {area.toFixed(1)} km²</p>}
 
@@ -142,7 +148,7 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
 
       {error && <p className="error">{error}</p>}
       {job && <JobStatus job={job} />}
-    </section>
+    </details>
   );
 }
 
@@ -170,7 +176,7 @@ function JobStatus({ job }) {
   }[job.status];
   return (
     <p className={`status ${job.status}`}>
-      <strong>Job {job.id}</strong> · {text}
+      <strong>Job {job.id}</strong> {text}
       {timer && <span className="timer">{timer}</span>}
       {job.status === "running" && (
         <span className="muted small"> Small lakes take about an hour, big boxes several hours. You can close this page: the job keeps going.</span>

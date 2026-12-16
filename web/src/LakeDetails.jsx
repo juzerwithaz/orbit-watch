@@ -1,7 +1,5 @@
-// The selected lake: its water over time (chart + story), its numbers (which double as the
-// change legend), the layer switch, the frequency legend, and the opacity slider.
-import { CHANGE_TYPES, LAYERS, hectares, period } from "./changeTypes.js";
-import WaterChart from "./WaterChart.jsx";
+// The selected lake: its story, the map layers with their legend, and background.
+import { CHANGE_TYPES, LAYERS, hectares, monthLabel, monthNote, period, title } from "./changeTypes.js";
 import WikipediaBox from "./WikipediaBox.jsx";
 
 function FrequencyLegend() {
@@ -17,44 +15,63 @@ function FrequencyLegend() {
   );
 }
 
-export default function LakeDetails({ lake, layer, onLayer, opacity, onOpacity }) {
-  const months = (p) => lake.months_used[p].length;
-  const label = (key) =>
-    key === "water_before" ? `How often water, ${period(lake.before)}` :
-    key === "water_after" ? `How often water, ${period(lake.after)}` : "Detected change";
+// How well radar did here, in words: tested against the clear photos, or why it isn't used.
+function RadarNote({ radar }) {
+  if (!radar) return null;
+  const error = `${Math.round(radar.error * 100)} % of full size`;
   return (
-    <section>
-      <h2 className="lake-title">{lake.lake}</h2>
-      <p className="muted small">
-        {period(lake.before)} ({months("before")} clear months) vs{" "}
-        {period(lake.after)} ({months("after")} clear months)
-      </p>
+    <p className="muted small">
+      {radar.used
+        ? `Radar was checked against ${radar.tested_months} clear photos here: typical error ${error}.`
+        : radar.tested_months
+          ? `Radar is not used for this lake: checked against ${radar.tested_months} clear photos, it was typically off by ${error}.`
+          : "Radar is not used for this lake: too few clear photos to check it against."}
+    </p>
+  );
+}
+
+export default function LakeDetails({ lake, layer, onLayer, opacity, onOpacity }) {
+  const label = {
+    change: "What changed",
+    water_before: `How often water, ${period(lake.before)}`,
+    water_after: `How often water, ${period(lake.after)}`,
+  };
+  return (
+    <section className="details">
+      <h2 className="lake-title">{title(lake.lake)}</h2>
 
       {lake.story.length > 0 && (
-        <div className="history">
-          <h3>Water over time</h3>
-          <WaterChart lake={lake} />
+        <>
           {/* Written by fixed rules from the measured months (pipeline/story.py). */}
           <ul className="story">
-            {lake.story.map((line, i) => (
-              <li key={i} className={i === lake.story.length - 1 ? "muted small" : ""}>{line}</li>
-            ))}
+            {lake.story.slice(0, -1).map((line) => <li key={line}>{line}</li>)}
           </ul>
-        </div>
+          <p className="muted small">{lake.story.at(-1)}</p>
+          <RadarNote radar={lake.radar} />
+          <details className="small">
+            <summary>Every month as a table</summary>
+            <table className="numbers">
+              <tbody>
+                {lake.timeline.map((r) => (
+                  <tr key={r.month}><td>{monthLabel(r.month)}</td><td>{monthNote(r)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
       )}
-      <WikipediaBox lake={lake.lake} />
 
       <fieldset className="layers">
-        <legend className="small">Map layer</legend>
-        {LAYERS.map((l) => (
-          <label key={l.key} className="radio">
-            <input type="radio" name="layer" checked={layer === l.key} onChange={() => onLayer(l.key)} />
-            {label(l.key)}
+        <legend>Compare {period(lake.before)} with {period(lake.after)}</legend>
+        {LAYERS.map((key) => (
+          <label key={key} className="radio">
+            <input type="radio" name="layer" checked={layer === key} onChange={() => onLayer(key)} />
+            {label[key]}
           </label>
         ))}
       </fieldset>
 
-      {layer === "change" ? (
+      {layer === "water_before" || layer === "water_after" ? <FrequencyLegend /> : (
         <table className="numbers">
           <tbody>
             {CHANGE_TYPES.map((t) => (
@@ -70,25 +87,25 @@ export default function LakeDetails({ lake, layer, onLayer, opacity, onOpacity }
             ))}
           </tbody>
         </table>
-      ) : (
-        <FrequencyLegend />
       )}
 
-      <label className="slider">
-        Layer opacity
-        <input type="range" min="0" max="1" step="0.05" value={opacity}
-               onChange={(e) => onOpacity(Number(e.target.value))} />
-      </label>
-      <p className="muted small">Click anywhere on the map to see that spot's numbers.</p>
-      <p className="small">
-        <a href={`/lakes/${lake.lake}/map.png`} target="_blank" rel="noreferrer">
-          Water-frequency figure ↗
-        </a>
+      {layer && (  // no layer = the map shows one month's picture, always at full strength
+        <label className="slider">
+          Layer opacity
+          <input type="range" min="0" max="1" step="0.05" value={opacity}
+                 onChange={(e) => onOpacity(Number(e.target.value))} />
+        </label>
+      )}
+      <p className="muted small">
+        Click anywhere on the map to see that spot's numbers, or open the{" "}
+        <a href={`/lakes/${lake.lake}/map.png`} target="_blank" rel="noreferrer">water-frequency figure</a>.
       </p>
-      <p className="muted small note">
+
+      <WikipediaBox lake={lake.lake} />
+      <p className="muted small">
         Shows detected change only. It does not say why water changed (rain, drought,
         construction) or whether anything is legal. Water hidden under floating plants (e.g.
-        water hyacinth) looks like land to this satellite.
+        water hyacinth) looks like land to these satellites.
       </p>
     </section>
   );

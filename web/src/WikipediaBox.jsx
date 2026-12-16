@@ -26,7 +26,7 @@ export default function WikipediaBox({ lake }) {
       <h3>Background from Wikipedia</h3>
       <p>{extract}</p>
       <p className="small">
-        <a href={url} target="_blank" rel="noreferrer">Read “{title}” on Wikipedia ↗</a>
+        <a href={url} target="_blank" rel="noreferrer">Read “{title}” on Wikipedia</a>
       </p>
       <p className="muted small">
         Text from Wikipedia, under{" "}

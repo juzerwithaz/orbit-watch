@@ -1,120 +1,190 @@
+/* The look borrows from nautical charts: pale shallow-water paper, deep-water blue for
+   measured water, magenta (the chart-makers' ink for notes) for whatever you picked, and
+   water names in italics, as map-makers have always set them. The one bright colour, the gold
+   shoreline, only ever appears on the map (SHORE in pipeline/frames.py). */
 :root {
-  --ink: #1d2433;
-  --muted: #5d6677;
-  --line: #e3e6ec;
+  --paper: #edf3f5;
   --surface: #ffffff;
-  --panel: #f7f8fa;
-  --accent: #1f4f99;
+  --ink: #10242e;
+  --muted: #4c626d;
+  --line: #c6d6dd;
+  --deep: #1570b0;    /* measured in a photo */
+  --shoal: #c4dcea;   /* measured by radar */
+  --pick: #a3286f;
+  --gold: #ffd640;
   --error: #b3261e;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sans: "Source Sans 3 Variable", system-ui, "Segoe UI", sans-serif;
+  --water-name: italic 600 1em/1.2 "Source Serif 4 Variable", Georgia, serif;
+  font: 16px/1.45 var(--sans);
   color: var(--ink);
-  font-size: 15px;
+  accent-color: var(--pick);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
+:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
 
-.app { display: flex; height: 100vh; }
-.panel {
-  width: 360px; flex-shrink: 0; overflow-y: auto; background: var(--panel);
-  border-right: 1px solid var(--line); padding: 16px 18px;
-}
-.map-area { position: relative; flex: 1; }
+.app { display: flex; height: 100vh; height: 100dvh; }
+.panel { width: 372px; flex-shrink: 0; overflow-y: auto; background: var(--paper); padding: 20px; }
+.map-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.map-box { position: relative; flex: 1; min-height: 0; }
 .map { position: absolute; inset: 0; }
 
-h1 { font-size: 22px; margin: 0; }
-h2 { font-size: 15px; margin: 0 0 8px; }
-h2.lake-title { text-transform: capitalize; }
-section { padding: 14px 0; border-top: 1px solid var(--line); }
-header { padding-bottom: 6px; }
+h1 { font-size: 24px; font-weight: 700; line-height: 1.2; margin: 0; }
+header { margin-bottom: 16px; }
+header p { margin: 2px 0 0; }
+p { margin: 8px 0; }
+a { color: var(--pick); }
 .muted { color: var(--muted); }
-.small { font-size: 12.5px; }
-.note { margin-top: 10px; line-height: 1.4; }
-.error { color: var(--error); font-size: 13px; }
+.small { font-size: 14px; }
+.error { color: var(--error); font-size: 15px; }
+summary { cursor: pointer; }
 
 button {
-  font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  font: inherit; font-size: 15px; padding: 7px 14px; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); color: var(--ink);
 }
+button:hover:not(:disabled) { border-color: var(--muted); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: white; margin-top: 10px; }
-button.link { border: none; background: none; color: var(--accent); }
-.row { display: flex; gap: 8px; align-items: center; }
+button.primary { background: var(--pick); border-color: var(--pick); color: white; margin-top: 12px; }
+button.link { border: none; background: none; color: var(--pick); }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 
-.lake-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* ---- lakes */
+.lake-list { list-style: none; margin: 0 -20px; padding: 0; max-height: 300px; overflow-y: auto;
+             border-block: 1px solid var(--line); }
 .lake {
-  width: 100%; text-align: left; display: grid; gap: 2px; padding: 8px 10px;
+  width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: baseline;
+  gap: 12px; padding: 7px 20px; border: none; border-radius: 0; background: none;
 }
-.lake.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.lake-name { font-weight: 600; text-transform: capitalize; }
+.lake:hover { background: var(--shoal); }
+.lake:focus-visible { outline-offset: -2px; }
+.lake[aria-pressed="true"] { background: var(--surface); box-shadow: inset 4px 0 0 var(--pick); }
+.lake-name { font: var(--water-name); font-size: 17px; }
 
-.numbers { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
+.request { padding: 12px 0; border-bottom: 1px solid var(--line); margin: 0 -20px; padding-inline: 20px; }
+.request summary { font-weight: 600; }
+
+/* ---- the selected lake */
+.lake-title { font: var(--water-name); font-size: 30px; margin: 20px 0 8px; }
+.story { margin: 0; padding: 0; list-style: none; }
+.story li { margin-bottom: 4px; }
+.numbers { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
 .numbers td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid var(--line); }
+.numbers td:first-child { padding-left: 0; white-space: nowrap; }
 .numbers .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-top: 2px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-top: 4px; }
 
-label { display: grid; gap: 4px; font-size: 13px; margin: 10px 0 0; }
-input:not([type]), select {
-  font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
-}
+fieldset.layers { border: none; padding: 0; margin: 20px 0 8px; display: grid; gap: 2px; }
+fieldset.layers legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+label { display: grid; gap: 4px; font-size: 15px; margin: 12px 0 0; }
+label.radio { display: flex; gap: 8px; align-items: center; margin: 0; padding: 4px 0; cursor: pointer; }
 .slider input { width: 100%; }
-.year-range { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
-.year-range > span:first-child { width: 48px; }
-
-.status { font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--surface);
-          border: 1px solid var(--line); line-height: 1.5; }
-.status.failed { border-color: var(--error); }
-.status.done { border-color: #2a7a3b; }
-
-.basemap-switch { position: absolute; bottom: 30px; left: 10px; display: flex; gap: 4px; }
-.basemap-switch button { text-transform: capitalize; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.basemap-switch button.selected { background: var(--ink); color: white; border-color: var(--ink); }
-
-fieldset.layers { border: none; padding: 0; margin: 10px 0 6px; display: grid; gap: 4px; }
-fieldset.layers legend { color: var(--muted); padding: 0; margin-bottom: 2px; }
-label.radio { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13.5px; cursor: pointer; }
 .freq-legend { margin: 8px 0 12px; }
 /* Approximates matplotlib "Blues" between 30 % and 100 % of its range. */
 .ramp { height: 12px; border-radius: 3px;
         background: linear-gradient(to right, #bad6eb, #6baed6, #2171b5, #08306b); }
 .ramp-labels { display: flex; justify-content: space-between; margin-top: 3px; }
-.maplibregl-popup-content { font: 13px system-ui, sans-serif; padding: 8px 12px; }
-.popup-row { display: flex; justify-content: space-between; gap: 14px; }
 
-.search { position: absolute; top: 10px; left: 10px; width: min(380px, calc(100% - 80px)); }
-.search form { display: flex; gap: 4px; }
-.search input { flex: 1; font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 6px;
-                border: 1px solid var(--line); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.search button[type="submit"] { box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
-.search-results { list-style: none; margin: 4px 0 0; padding: 4px; background: var(--surface);
-                  border-radius: 6px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25); }
-.search-results button { width: 100%; text-align: left; border: none; display: grid; gap: 1px;
-                         padding: 6px 8px; }
-.search-results button:hover { background: var(--panel); }
-.result-name { font-weight: 600; }
-.search-msg { margin: 4px 0 0; padding: 6px 10px; background: var(--surface); border-radius: 6px;
-              font-size: 13px; }
-.search-credit { margin: 3px 0 0; font-size: 10.5px; text-shadow: 0 0 3px white; }
+.wiki { margin: 20px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wiki h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
 
+/* ---- the request form */
+input:not([type]), select {
+  font: inherit; font-size: 16px; padding: 7px 9px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface); color: var(--ink);
+}
+.year-range { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-top: 12px; }
+.year-range > span:first-child { width: 48px; }
+.status { font-size: 15px; padding: 10px 12px; border-radius: 6px; background: var(--surface);
+          border: 1px solid var(--line); }
+.status.failed { border-color: var(--error); }
+.status.done { border-color: #2a7a3b; }
 /* Job timer: fixed-width digits so the numbers don't jiggle as they change. */
 .timer { float: right; margin-left: 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
 
-.history h3 { font-size: 13px; margin: 14px 0 6px; }
-.chart { position: relative; }
-.chart svg { width: 100%; display: block; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .axis { font-size: 9.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.chart .bar { fill: #3d84d6; }
-.chart .hidden-month { fill: #c4cad4; }
-.chart .hover-band { fill: var(--ink); opacity: 0.06; }
-.chart .break { stroke: var(--muted); stroke-width: 1.2; fill: none; }
-.chart-tip { position: absolute; top: -4px; transform: translate(-50%, -100%); white-space: nowrap;
-             background: var(--ink); color: white; font-size: 12px; padding: 4px 8px;
-             border-radius: 5px; pointer-events: none; }
-.chart-key { margin: 2px 0 4px; }
-.story { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
-.story li { margin-bottom: 3px; }
-.wiki { margin: 14px 0 4px; padding: 10px 12px; background: var(--surface);
-        border: 1px solid var(--line); border-left: 3px solid var(--muted); border-radius: 6px; }
-.wiki h3 { font-size: 13px; margin: 0 0 6px; }
-.wiki p { margin: 0 0 6px; font-size: 13px; line-height: 1.45; }
-.wiki p.small { font-size: 12px; }
+/* ---- on the map */
+.search { position: absolute; top: 12px; left: 12px; width: min(380px, calc(100% - 76px)); }
+.search form { display: flex; gap: 4px; }
+.search input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border-radius: 6px;
+                border: 1px solid var(--line); color: var(--ink); background: var(--surface); }
+.search-results { list-style: none; margin: 4px 0 0; padding: 4px; background: var(--surface);
+                  border-radius: 6px; }
+.search-results button { width: 100%; text-align: left; border: none; display: grid; padding: 6px 8px; }
+.search-results button:hover { background: var(--paper); }
+.result-name { font-weight: 600; }
+.search-msg { margin: 4px 0 0; padding: 6px 12px; background: var(--surface); border-radius: 6px; }
+.search-credit { margin: 4px 0 0; font-size: 12px; color: white; text-shadow: 0 0 3px black, 0 0 2px black; }
+
+.basemap-switch { position: absolute; bottom: 12px; left: 12px; display: flex; gap: 4px; }
+.basemap-switch button { text-transform: capitalize; }
+.basemap-switch button.selected { background: var(--ink); color: white; border-color: var(--ink); }
+
+/* Which month the map is showing. */
+.month-card { position: absolute; left: 12px; bottom: 64px; width: 264px; max-width: calc(100% - 24px);
+              padding: 12px 16px 14px; background: var(--surface); border-radius: 6px; }
+.month-card p { margin: 0; }
+.month-card .month-name { font-size: 26px; font-weight: 700; line-height: 1.15; }
+.month-card button { margin-top: 10px; }
+
+.maplibregl-popup-content { font: 15px/1.45 var(--sans); padding: 10px 14px; color: var(--ink); }
+.popup-row { display: flex; justify-content: space-between; gap: 14px; }
+
+/* ---- the time bar */
+.timeline { display: grid; grid-template-columns: auto auto 1fr; gap: 0 12px; padding: 14px 20px 10px;
+            background: var(--surface); }
+.play { width: 48px; height: 48px; padding: 0; border-radius: 50%; background: var(--pick);
+        border-color: var(--pick); align-self: center; display: grid; place-items: center; }
+.play:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
+.play svg { width: 28px; fill: white; }
+.axis { grid-column: 2; height: 84px; display: flex; flex-direction: column; justify-content: space-between;
+        text-align: right; font-size: 13px; line-height: 1; color: var(--muted);
+        font-variant-numeric: tabular-nums; }
+.plot { grid-column: 3; min-width: 0; }
+.bars { position: relative; height: 84px; }
+.bar-row { display: grid; grid-template-columns: repeat(var(--n), 1fr); height: 100%;
+           border-bottom: 1px solid var(--muted); pointer-events: none; }
+.slot { display: flex; align-items: flex-end; padding: 0 min(1px, 8%); }
+.slot.new-year { box-shadow: inset 1px 0 0 var(--line); }
+.slot.hover { background: var(--paper); }
+.slot.now { background: color-mix(in srgb, var(--pick) 16%, transparent); box-shadow: inset 0 3px 0 var(--pick); }
+.bar { width: 100%; border-radius: 2px 2px 0 0; }
+.bar.photo { background: var(--deep); }
+.bar.radar { background: var(--shoal); border: 1px solid var(--deep); border-bottom: none; }
+.bar.unknown { height: 3px; background: #93a5ae; border-radius: 0; }
+.slot.now .bar.photo { background: var(--pick); }
+.slot.now .bar.radar { border-color: var(--pick); }
+
+/* The real slider, invisible on top. Its handle is exactly one month wide, so its position
+   and the bars line up. */
+.bars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0;
+              cursor: pointer; appearance: none; z-index: 1; }
+.bars input::-webkit-slider-thumb { appearance: none; width: calc(100% / var(--n)); height: 84px; }
+.bars input::-moz-range-thumb { width: calc(100% / var(--n)); height: 84px; border: none; }
+.bars input:focus-visible + .bar-row { outline: 2px solid var(--pick); outline-offset: 4px; }
+
+.years { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-top: 3px;
+         font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chart-tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 2;
+             max-width: 320px; width: max-content; background: var(--ink); color: white; font-size: 14px;
+             padding: 4px 10px; border-radius: 5px; pointer-events: none; }
+.timeline-key { grid-column: 3; list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap;
+                gap: 2px 18px; font-size: 13px; color: var(--muted); }
+.timeline-key li { display: flex; align-items: center; gap: 6px; }
+.timeline-key .bar { width: 9px; height: 12px; }
+.timeline-key .bar.unknown { height: 3px; }
+
+/* ---- phones: map and time bar first, the panel below */
+@media (max-width: 800px) {
+  .app { flex-direction: column-reverse; height: auto; }
+  .panel { width: 100%; overflow: visible; }
+  .map-area { flex: none; height: 88vh; height: 88dvh; }
+  .timeline { padding: 12px 12px 8px; gap: 0 8px; }
+  /* One slim row, so it doesn't cover the lake; the key under the bars says photo or radar.
+     Both sit above the map's credit line, which runs the full width here. */
+  .basemap-switch { bottom: 44px; }
+  .month-card { width: auto; right: 12px; bottom: 92px; padding: 8px 12px; display: grid;
+                grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; }
+  .month-card .month-name { font-size: 20px; }
+  .month-card .small { display: none; }
+  .month-card button { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+}

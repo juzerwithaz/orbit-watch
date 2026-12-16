@@ -40,14 +40,14 @@ export default function SearchBox({ onPick }) {
         <button type="submit" disabled={busy}>{busy ? "…" : "Search"}</button>
       </form>
       {error && <p className="search-msg error">{error}</p>}
-      {results && results.length === 0 && <p className="search-msg muted">No places found.</p>}
+      {results && results.length === 0 && <p className="search-msg muted">No place found. Try adding the city or country.</p>}
       {results && results.length > 0 && (
         <ul className="search-results">
           {results.map((r, i) => (
             <li key={i}>
               <button onClick={() => pick(r)}>
                 <span className="result-name">{r.name}</span>
-                <span className="muted small">{r.kind} · {r.place}</span>
+                <span className="muted small">{r.kind}, {r.place}</span>
               </button>
             </li>
           ))}
