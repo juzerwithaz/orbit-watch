@@ -124,3 +124,11 @@ def test_a_real_drought_is_kept_even_if_radar_misses_it():
 def test_small_disagreements_are_normal():
     rows = timeline(with_radar({"2020-02": 850.0}, {}), 0.95)
     assert next(r for r in rows if r["month"] == "2020-02")["source"] == "photo"
+
+
+def test_a_slow_recovery_that_radar_followed_is_not_called_unmeasured():
+    """Bellandur: low in 2020, back only in 2022, with radar measuring all the way."""
+    half = {f"{y}-{m:02d}": 500.0 for y in (2020, 2021) for m in range(1, 13)}
+    data = with_radar({**half, "2020-02": 50.0, "2020-03": 60.0}, {**half, "2020-02": 50.0})
+    story = lake_story(timeline(data, 0.95), BEFORE, AFTER, radar_error=0.07)
+    assert "Back above three quarters of full size by January 2022." in story

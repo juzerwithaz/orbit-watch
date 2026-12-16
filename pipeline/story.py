@@ -115,7 +115,8 @@ def lake_story(rows: list[dict], before: list[str], after: list[str],
             story.append(f"Below a quarter of full size from {month_name(good[start]['month'])} "
                          f"to {month_name(good[end]['month'])}.")
         back = next((r for r in good[end + 1:] if r["water_ha"] >= high * full), None)
-        if back and no_gap(good[end]["month"], back["month"]):
+        path = [r["month"] for r in good[end:] if back and r["month"] <= back["month"]]
+        if back and all(no_gap(a, b) for a, b in zip(path, path[1:])):
             story.append(f"Back above three quarters of full size by {month_name(back['month'])}.")
         elif back:
             story.append("Next seen above three quarters of full size in "
