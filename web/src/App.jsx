@@ -129,7 +129,7 @@ export default function App() {
             ))}
           </div>
           {now && (
-            <div className="month-card" aria-live="polite">
+            <div className="month-card">
               <p className="month-name">{monthLabel(month)}</p>
               <p>{now.source ? `${now.source === "radar" ? "About " : ""}${hectares(now.water_ha)} of water` : "Hidden by cloud"}</p>
               <p className="muted small">

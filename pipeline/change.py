@@ -24,6 +24,7 @@ Run:  uv run python -m pipeline.change [--lake chembarambakkam]
 import argparse
 import csv
 import json
+import shutil
 
 import matplotlib
 
@@ -234,6 +235,8 @@ def run_change(settings: dict, lake: str, before: list[str] | None = None,
                             for c, n in CHANGE_NAMES.items()},
                "monthly": monthly}
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    # The monthly pictures belong to the old numbers; pipeline.radar draws them again.
+    shutil.rmtree(out_dir / "frames", ignore_errors=True)
     # Background: the clearest recent month.
     clearest = max(used["after"], key=lambda m: np.isfinite(
         rasterio.open(comp_dir / f"{m}.tif").read(2)).mean())
