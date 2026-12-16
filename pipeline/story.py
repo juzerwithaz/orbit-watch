@@ -10,8 +10,9 @@ cause (drought, dam release, building): satellites can't see why, so the sentenc
   low           below `low` (a quarter) of full size
   back          at least `high` (three quarters) of full size again
   typical       the median month of each period, to compare before with after
-Months seen less than `min_seen` (cloud hiding part of the box) are left out: hidden water
-would look like missing water.
+Months seen less than `min_seen` (cloud hiding part of the lake) are not trusted: hidden water
+would look like missing water. If radar proved good enough for the lake, its area fills those
+months and the years between the two periods; otherwise they stay empty (see timeline()).
 """
 
 import calendar
@@ -52,17 +53,56 @@ def low_spell(good: list[dict], lowest: int, limit: float) -> tuple[int, int]:
     return start, end
 
 
-def lake_story(monthly: list[dict], before: list[str], after: list[str],
-               min_seen: float = MIN_SEEN, low: float = 0.25, high: float = 0.75) -> list[str]:
-    good = sorted((r for r in monthly if r["seen"] >= min_seen), key=lambda r: r["month"])
-    if len(good) < 6:
+DISAGREE = 0.25  # share of full size: well above radar's own typical error
+
+
+def timeline(summary: dict, min_seen: float = MIN_SEEN) -> list[dict]:
+    """A lake's summary.json -> one row per month: {"month", "water_ha", "source"}.
+    source: "photo" = measured in a clear optical image (always preferred), "radar" = measured
+    by radar, None = not known (water_ha is None too).
+
+    Radar also checks the photos. Thin cloud the mask missed makes a lake seem to vanish for
+    one month. Such a photo is overruled only if radar AND the months on both sides contradict
+    it, by a lot and in the same direction. Radar alone is not enough: a dry, smooth lake bed
+    can look like water to it, so a real drought (which lasts) must win. The overruled row
+    keeps the photo's number as "photo_ha"."""
+    photo = {r["month"]: r["water_ha"] for r in summary["monthly"] if r["seen"] >= min_seen}
+    result = summary.get("radar") or {}
+    radar = {r["month"]: r["water_ha"] for r in result["monthly"]} if result.get("used") else {}
+    years = sorted(int(y) for y in summary["before"] + summary["after"])
+    if radar:
+        years = range(years[0], years[-1] + 1)  # radar also covers the years in between
+    rows = []
+    for month in (f"{y}-{m:02d}" for y in years for m in range(1, 13)):
+        source = "photo" if month in photo else "radar" if month in radar else None
+        rows.append({"month": month, "water_ha": photo.get(month, radar.get(month)),
+                     "source": source})
+    if radar and photo:
+        limit = DISAGREE * float(np.percentile(list(photo.values()), 90))
+        for left, row, right in zip(rows, rows[1:], rows[2:]):
+            if row["source"] != "photo" or None in (left["source"], right["source"]):
+                continue
+            mine = row["water_ha"]
+            others = [radar.get(row["month"], mine), left["water_ha"], right["water_ha"]]
+            if min(others) - mine > limit or mine - max(others) > limit:
+                row |= {"water_ha": others[0], "source": "radar", "photo_ha": mine}
+    return rows
+
+
+def lake_story(rows: list[dict], before: list[str], after: list[str],
+               low: float = 0.25, high: float = 0.75, radar_error: float = 0.0) -> list[str]:
+    """rows: from timeline(). radar_error: its typical error as a share of full size."""
+    good = [r for r in rows if r["source"]]
+    clear = [r for r in good if r["source"] == "photo"]
+    if len(clear) < 6:
         return ["Too few clear months to describe this lake over time."]
-    full = float(np.percentile([r["water_ha"] for r in good], 90))
+    full = float(np.percentile([r["water_ha"] for r in clear], 90))
     if full < 1:
         return ["Almost no water was seen in this box."]
     story = [f"Full size: about {ha(full)} of water."]
 
-    i = min(range(len(good)), key=lambda k: good[k]["water_ha"])
+    # Radar is off by a few percent of full size: too rough to name the driest month.
+    i = good.index(min(clear, key=lambda r: r["water_ha"]))
     low_month = good[i]
     story.append(f"Lowest water seen: {month_name(low_month['month'])}, "
                  f"{ha(low_month['water_ha'])} ({low_month['water_ha'] / full:.0%} of full size).")
@@ -97,7 +137,15 @@ def lake_story(monthly: list[dict], before: list[str], after: list[str],
         story.append(f"Typical month: {ha(b)} in {'-'.join(before)}, {ha(a)} in "
                      f"{'-'.join(after)} ({trend}).")
 
-    total = 12 * (len(before) + len(after))
-    story.append(f"Based on {len(good)} clearly seen months out of {total}; months hidden by "
-                 "cloud are left out.")
+    story += [f"The photo of {month_name(r['month'])} is not used: it showed {ha(r['photo_ha'])}, "
+              f"but radar showed {ha(r['water_ha'])} and the months around it agree with radar."
+              for r in good if "photo_ha" in r]
+
+    if len(good) > len(clear):
+        story.append(f"Based on {len(clear)} months seen clearly in images and "
+                     f"{len(good) - len(clear)} measured by radar (typical radar error: "
+                     f"{radar_error:.0%} of full size).")
+    else:
+        story.append(f"Based on {len(clear)} clearly seen months out of {len(rows)}; months "
+                     "hidden by cloud are left out.")
     return story

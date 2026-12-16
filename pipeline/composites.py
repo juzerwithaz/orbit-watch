@@ -96,14 +96,18 @@ NETWORK_ERRORS = (OSError, rasterio.errors.RasterioError)
 
 
 def build_month_retrying(items: list, settings: dict, aoi: dict) -> tuple[xr.Dataset, dict]:
-    """build_month, tried again after a network failure: wait, then retry the whole month.
+    return retrying(lambda: build_month(items, settings, aoi), settings)
+
+
+def retrying(download, settings: dict):
+    """download(), tried again after a network failure: wait, then retry all of it.
     The wait doubles each time (30 s, 60 s, 120 s), as a Wi-Fi drop can last a minute.
     Only after the last try does the error stop the job; months already saved stay saved."""
     tries = settings["stac"].get("retries", 3)
     wait = settings["stac"].get("retry_wait_seconds", 30)
     for attempt in range(tries + 1):
         try:
-            result = build_month(items, settings, aoi)
+            result = download()
             if attempt:
                 configure_downloads()  # back to normal caching: faster
             return result

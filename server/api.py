@@ -6,6 +6,7 @@
   GET  /lakes/{name}/map.png   its change map (figure with 3 panels)
   GET  /lakes/{name}/overlay/{layer}.png   change / water_before / water_after, ready to
                                            lay on a web map
+  GET  /lakes/{name}/frames/{month}.webp   that month's photo or radar picture
   GET  /lakes/{name}/at?lon=..&lat=..       water frequency and change at one point
   GET  /lakes/{name}/wikipedia     the start of its Wikipedia article (background, not ours)
   GET  /search?q=Hussain Sagar  find a place by name (OpenStreetMap), with a ready box
@@ -18,6 +19,7 @@ Once the web app is built (web/dist), the same server also serves it at http://1
 """
 
 import json
+import re
 
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -26,10 +28,13 @@ from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
-from pipeline.story import MIN_SEEN, lake_story
+from pipeline.story import lake_story, timeline
 from server import db, geocode, wikipedia
 from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
+
+
+MONTH = re.compile(r"\d{4}-\d{2}")
 
 
 class JobRequest(BaseModel):
@@ -80,14 +85,16 @@ def create_app(settings: dict | None = None) -> FastAPI:
         s = summary(name)
         # Written here, not saved: changing a story rule needs no re-processing.
         # Results made before the monthly list existed get no story.
-        cfg, story = settings.get("story", {}), []
+        rows, story = [], []
         if "monthly" in s:
-            story = lake_story(s["monthly"], s["before"], s["after"], **cfg)
-            # Tell the chart which months the story trusted (cloud hid little of the lake).
-            min_seen = cfg.get("min_seen", MIN_SEEN)
-            s["monthly"] = [r | {"clear": r["seen"] >= min_seen} for r in s["monthly"]]
+            cfg = dict(settings["story"])
+            rows = timeline(s, cfg.pop("min_seen"))
+            story = lake_story(rows, s["before"], s["after"], **cfg,
+                               radar_error=(s.get("radar") or {}).get("error", 0.0))
+            frames = change_dir / name / "frames"
+            rows = [r | {"frame": (frames / f"{r['month']}.webp").exists()} for r in rows]
         # All layers share one grid, so one set of corners fits them all.
-        return s | {"bbox": box_of(settings, name), "story": story,
+        return s | {"bbox": box_of(settings, name), "story": story, "timeline": rows,
                     "overlay_corners": overlay_for(change_dir / name),
                     "layers": list(LAYERS)}
 
@@ -105,6 +112,14 @@ def create_app(settings: dict | None = None) -> FastAPI:
         overlay_for(change_dir / name, layer, lake_dir(settings, "worldcover", name).with_suffix(".tif"),
                     settings["auto_labels"]["worldcover_builtup"])
         return FileResponse(change_dir / name / f"overlay_{layer}.png", media_type="image/png")
+
+    @app.get("/lakes/{name}/frames/{month}.webp")
+    def get_frame(name: str, month: str):
+        summary(name)
+        path = change_dir / name / "frames" / f"{month}.webp"
+        if not MONTH.fullmatch(month) or not path.exists():
+            raise HTTPException(404, f"No picture of '{name}' for {month}")
+        return FileResponse(path, media_type="image/webp")
 
     @app.get("/lakes/{name}/at")
     def get_point(name: str, lon: float, lat: float) -> dict:

@@ -166,7 +166,20 @@ def test_lake_comes_with_its_story(client, tmp_path):
          "monthly": monthly}))
     lake = client.get("/lakes/storylake").json()
     assert "Lowest water seen: June 2019, 5.0 ha (5% of full size)." in lake["story"]
-    assert [r["clear"] for r in lake["monthly"][:2]] == [False, True]
+    assert [r["source"] for r in lake["timeline"][:2]] == [None, "photo"]
+    assert not lake["timeline"][1]["frame"]  # no picture drawn for that month
+
+
+def test_monthly_pictures(client, tmp_path):
+    folder = tmp_path / "change" / "pond"
+    write_lake(folder)
+    (folder / "frames").mkdir()
+    (folder / "frames" / "2019-02.webp").write_bytes(b"picture")
+    r = client.get("/lakes/pond/frames/2019-02.webp")
+    assert r.status_code == 200 and r.content == b"picture"
+    assert r.headers["content-type"] == "image/webp"
+    assert client.get("/lakes/pond/frames/2019-03.webp").status_code == 404
+    assert client.get("/lakes/pond/frames/..%2Fsummary.webp").status_code == 404
 
 
 def test_wikipedia_background_none_and_failure(client, tmp_path, monkeypatch):
@@ -303,11 +316,14 @@ def test_examples_are_installed_once_and_never_overwrite(settings, tmp_path):
         (src / f).write_text("example")
     (src / "summary.json").write_text(json.dumps({"lake": "pond"}))
     (src / "box.geojson").write_text("{}")
+    (src / "frames").mkdir()
+    (src / "frames" / "2019-01.webp").write_text("picture")
     settings["server"]["examples_dir"] = str(tmp_path / "examples")
 
     assert install_examples(settings) == ["pond"]
     out = Path(settings["change"]["out_dir"]) / "pond"
     assert (out / "change.tif").read_text() == "example"
+    assert (out / "frames" / "2019-01.webp").read_text() == "picture"
     assert (Path(settings["area"]["requested_dir"]) / "pond.geojson").exists()
 
     (out / "change.tif").write_text("my own run")   # the user re-processed the lake

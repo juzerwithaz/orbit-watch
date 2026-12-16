@@ -1,4 +1,4 @@
-from pipeline.story import lake_story, month_name, no_gap
+from pipeline.story import lake_story, month_name, no_gap, timeline
 
 BEFORE, AFTER = ["2019", "2020"], ["2023", "2024"]
 
@@ -8,9 +8,12 @@ def months(years):
 
 
 def series(areas: dict, default=1000.0, seen=1.0):
-    """Every month of both periods at `default` ha, except the ones given."""
-    return [{"month": m, "water_ha": areas.get(m, default), "seen": seen}
-            for m in months(BEFORE + AFTER)]
+    """The timeline of a lake at `default` ha every month of both periods, except the ones
+    given. seen: 1.0 = every month clear; or a dict with the cloudy ones."""
+    shares = seen if isinstance(seen, dict) else dict.fromkeys(months(BEFORE + AFTER), seen)
+    return timeline({"before": BEFORE, "after": AFTER,
+                     "monthly": [{"month": m, "water_ha": areas.get(m, default),
+                                  "seen": shares.get(m, 1.0)} for m in months(BEFORE + AFTER)]}, 0.95)
 
 
 def test_month_name_and_gap():
@@ -37,9 +40,8 @@ def test_no_recovery_claim_across_years_we_never_measured():
 
 
 def test_cloudy_months_are_left_out():
-    rows = series({"2019-06": 10})
-    rows[5]["seen"] = 0.6  # June 2019 mostly hidden: its low area is not trusted
-    story = lake_story(rows, BEFORE, AFTER)
+    # June 2019 mostly hidden: its low area is not trusted
+    story = lake_story(series({"2019-06": 10}, seen={"2019-06": 0.6}), BEFORE, AFTER)
     assert not any("June 2019" in line for line in story)
     assert story[-1].startswith("Based on 47 clearly seen months out of 48")
 
@@ -56,3 +58,69 @@ def test_too_few_months_or_no_water():
         ["Too few clear months to describe this lake over time."]
     assert lake_story(series({}, default=0.0), BEFORE, AFTER) == \
         ["Almost no water was seen in this box."]
+
+
+def with_radar(areas: dict, radar: dict, used=True):
+    """Clear months at 1,000 ha unless given, April to September always cloudy, and a radar
+    area for every month from 2019 to 2024 (1,000 ha unless given)."""
+    every = months([str(y) for y in range(2019, 2025)])
+    return {"before": BEFORE, "after": AFTER,
+            "monthly": [{"month": m, "water_ha": areas.get(m, 1000.0),
+                         "seen": 0.4 if "04" <= m[5:] <= "09" else 1.0} for m in months(BEFORE + AFTER)],
+            "radar": {"used": used, "error": 0.07, "tested_months": 24,
+                      "monthly": [{"month": m, "water_ha": radar.get(m, 1000.0)} for m in every]}}
+
+
+def test_timeline_prefers_clear_photos_and_fills_the_rest_with_radar():
+    rows = timeline(with_radar({"2019-01": 900.0}, {"2019-01": 1.0, "2019-06": 300.0}), 0.95)
+    by_month = {r["month"]: r for r in rows}
+    assert len(rows) == 72  # 2019-2024 without a hole: radar also covers 2021-2022
+    assert by_month["2019-01"] == {"month": "2019-01", "water_ha": 900.0, "source": "photo"}
+    assert by_month["2019-06"] == {"month": "2019-06", "water_ha": 300.0, "source": "radar"}
+    assert by_month["2021-03"]["source"] == "radar"
+
+
+def test_timeline_without_trusted_radar_shows_the_holes():
+    rows = timeline(with_radar({}, {}, used=False), 0.95)
+    assert len(rows) == 48  # only the years with images
+    assert rows[5] == {"month": "2019-06", "water_ha": None, "source": None}
+
+
+def test_story_follows_a_dry_spell_through_the_years_only_radar_saw():
+    low = {m: 100.0 for m in ("2020-12", "2021-01", "2021-02")}
+    story = lake_story(timeline(with_radar({"2020-12": 100.0}, low), 0.95), BEFORE, AFTER,
+                       radar_error=0.07)
+    assert "Below a quarter of full size from December 2020 to February 2021." in story
+    assert "Back above three quarters of full size by March 2021." in story
+    assert story[-1] == ("Based on 24 months seen clearly in images and 48 measured by radar "
+                         "(typical radar error: 7% of full size).")
+
+
+def test_the_lowest_water_is_only_claimed_from_a_clear_image():
+    """Radar is off by a few percent of full size: too rough to name the driest month."""
+    story = lake_story(timeline(with_radar({"2020-02": 60.0}, {"2020-02": 90.0, "2021-06": 5.0}), 0.95), BEFORE, AFTER,
+                       radar_error=0.07)
+    assert story[1] == "Lowest water seen: February 2020, 60 ha (6% of full size)."
+
+
+def test_a_photo_that_radar_and_its_neighbours_contradict_is_not_used():
+    """Thin cloud the mask missed (Vihar, June 2020): water seems to vanish for one month."""
+    rows = timeline(with_radar({"2020-02": 100.0}, {"2020-02": 950.0}), 0.95)
+    row = next(r for r in rows if r["month"] == "2020-02")
+    assert row == {"month": "2020-02", "water_ha": 950.0, "source": "radar", "photo_ha": 100.0}
+    story = lake_story(rows, BEFORE, AFTER, radar_error=0.07)
+    assert not any("100 ha (" in line for line in story)  # not the "lowest water seen"
+    assert ("The photo of February 2020 is not used: it showed 100 ha, but radar showed 950 ha "
+            "and the months around it agree with radar.") in story
+
+
+def test_a_real_drought_is_kept_even_if_radar_misses_it():
+    """A smooth dry lake bed can look like water to radar; a drought lasts more than a month."""
+    dry = {"2020-01": 120.0, "2020-02": 50.0, "2020-03": 110.0}
+    rows = timeline(with_radar(dry, {}), 0.95)
+    assert next(r for r in rows if r["month"] == "2020-02")["source"] == "photo"
+
+
+def test_small_disagreements_are_normal():
+    rows = timeline(with_radar({"2020-02": 850.0}, {}), 0.95)
+    assert next(r for r in rows if r["month"] == "2020-02")["source"] == "photo"

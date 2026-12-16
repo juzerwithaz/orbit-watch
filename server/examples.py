@@ -31,6 +31,8 @@ def install_examples(settings: dict) -> list[str]:
         target.mkdir(parents=True, exist_ok=True)
         for file in RESULT_FILES:
             shutil.copy2(folder / file, target / file)
+        if (folder / "frames").exists():  # the monthly pictures
+            shutil.copytree(folder / "frames", target / "frames", dirs_exist_ok=True)
         # The lake's box, unless it's a built-in lake (config/lakes) or already known.
         box = folder / "box.geojson"
         if box.exists() and not lake_file(settings, name).exists():

@@ -4,6 +4,8 @@
   2. Download and build the monthly cloud-free images for every year of both periods.
      Months already built are skipped, so a re-run only fetches what's missing.
   3. Water frequency per period, lasting change, map and summary (pipeline.change).
+  4. Radar for the months cloud hid and the years in between, if it proves good enough for
+     this lake, and one picture per month (pipeline.radar).
 
 The web app's worker will call process_lake() with exactly these inputs.
 
@@ -21,6 +23,7 @@ import time
 from pipeline.change import run_change
 from pipeline.composites import build_composites
 from pipeline.config import ROOT, lake_file, load_settings
+from pipeline.radar import run_radar
 
 NAME = re.compile(r"[a-z0-9_]{2,40}")
 
@@ -75,7 +78,8 @@ def process_lake(settings: dict, name: str, bbox: list[float] | None, before: li
         progress(f"monthly images {year}")
         build_composites(settings, name, f"{year}-01-01", f"{year}-12-31", skip_existing=True)
     progress("finding change")
-    summary = run_change(settings, name, before, after)
+    run_change(settings, name, before, after)
+    summary = run_radar(settings, name, progress)
     print(f"Done in {(time.time() - t0) / 60:.0f} min")
     return summary
 

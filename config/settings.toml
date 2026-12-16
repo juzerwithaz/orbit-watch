@@ -152,6 +152,16 @@ dark_floor = 0.001
 ignore_water_on_builtup = true
 out_dir = "data/change"
 
+[radar]
+# Sentinel-1 radar sees through cloud and needs no sunlight, so it measures the months the
+# optical images can't: the monsoon, dark winters, and the years between the two periods.
+# RTC = already corrected for hills. Free on Planetary Computer, no account.
+collection = "sentinel-1-rtc"
+out_dir = "data/radar"
+# Radar is only used for a lake where it proved itself: each clear month is predicted from the
+# others, and the typical error must be at most this share of the lake's full size.
+max_error = 0.10
+
 [story]
 # Plain sentences about the lake over time, from its monthly water areas (pipeline/story.py).
 min_seen = 0.95         # skip months where cloud hid more than 5 % of the lake area
