@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from pipeline.config import ROOT, lake_dir, lake_file, load_aoi, load_settings
 from pipeline.process_lake import check_request
-from pipeline.story import lake_story, timeline
+from pipeline.story import key_figures, lake_story, timeline
 from server import db, geocode, wikipedia
 from server.examples import install_examples
 from server.overlay import LAYERS, overlay_for, values_at
@@ -71,30 +71,40 @@ def create_app(settings: dict | None = None) -> FastAPI:
             raise HTTPException(404, f"No results for lake '{name}' yet")
         return json.loads(path.read_text())
 
+    def measured(s: dict) -> list[dict]:
+        """The lake's timeline; "frame" says whether a month has a picture. Results made
+        before the monthly list existed have none."""
+        if "monthly" not in s:
+            return []
+        frames = change_dir / s["lake"] / "frames"
+        return [r | {"frame": (frames / f"{r['month']}.webp").exists()}
+                for r in timeline(s, settings["story"]["min_seen"])]
+
     @app.get("/lakes")
     def list_lakes() -> list[dict]:
         out = []
         for path in sorted(change_dir.glob("*/summary.json")):
             s = json.loads(path.read_text())
+            rows = measured(s)
+            photos = [r["month"] for r in rows if r["frame"] and r["source"] == "photo"]
             out.append({"name": s["lake"], "before": s["before"], "after": s["after"],
-                        "hectares": s["hectares"]})
+                        "hectares": s["hectares"],
+                        "figures": key_figures(rows, s["before"], s["after"]),
+                        "cover": photos[-1] if photos else None})  # its latest clear photo
         return out
 
     @app.get("/lakes/{name}")
     def get_lake(name: str) -> dict:
         s = summary(name)
         # Written here, not saved: changing a story rule needs no re-processing.
-        # Results made before the monthly list existed get no story.
-        rows, story = [], []
-        if "monthly" in s:
-            cfg = dict(settings["story"])
-            rows = timeline(s, cfg.pop("min_seen"))
+        rows, story = measured(s), []
+        if rows:
+            cfg = {k: v for k, v in settings["story"].items() if k != "min_seen"}
             story = lake_story(rows, s["before"], s["after"], **cfg,
                                radar_error=(s.get("radar") or {}).get("error", 0.0))
-            frames = change_dir / name / "frames"
-            rows = [r | {"frame": (frames / f"{r['month']}.webp").exists()} for r in rows]
         # All layers share one grid, so one set of corners fits them all.
         return s | {"bbox": box_of(settings, name), "story": story, "timeline": rows,
+                    "figures": key_figures(rows, s["before"], s["after"]),
                     "overlay_corners": overlay_for(change_dir / name),
                     "layers": list(LAYERS)}
 
@@ -181,6 +191,12 @@ def create_app(settings: dict | None = None) -> FastAPI:
     # win; any other path gets the app's files.
     web = ROOT / "web" / "dist"
     if web.exists():
+        # "no-cache" = ask every time whether the page is still the newest. The files it loads
+        # have new names after every build, so those may be kept.
+        @app.get("/", include_in_schema=False)
+        def page() -> FileResponse:
+            return FileResponse(web / "index.html", headers={"Cache-Control": "no-cache"})
+
         app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app
 

@@ -1,4 +1,4 @@
-from pipeline.story import lake_story, month_name, no_gap, timeline
+from pipeline.story import key_figures, lake_story, month_name, no_gap, timeline
 
 BEFORE, AFTER = ["2019", "2020"], ["2023", "2024"]
 
@@ -149,3 +149,13 @@ def test_a_one_month_radar_dip_is_wind_not_drought():
     by_month = {r["month"]: r for r in rows}
     assert by_month["2021-06"] == {"month": "2021-06", "water_ha": None, "source": None}
     assert by_month["2022-06"]["water_ha"] == 300.0  # two months in a row: believed
+
+
+def test_key_figures_are_the_storys_numbers():
+    low_before = {m: 500.0 for m in months(BEFORE)}
+    assert key_figures(series(low_before), BEFORE, AFTER) == {
+        "full_ha": 1000.0, "before_ha": 500.0, "after_ha": 1000.0}
+    assert key_figures(series({}, seen=0.0), BEFORE, AFTER) is None       # nothing seen clearly
+    assert key_figures(series({}, default=0.0), BEFORE, AFTER) is None    # no water at all
+    only_after = dict.fromkeys(months(BEFORE), 0.0)                       # before: all cloud
+    assert key_figures(series({}, seen=only_after), BEFORE, AFTER)["before_ha"] is None

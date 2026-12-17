@@ -97,6 +97,21 @@ def timeline(summary: dict, min_seen: float = MIN_SEEN) -> list[dict]:
     return rows
 
 
+def key_figures(rows: list[dict], before: list[str], after: list[str]) -> dict | None:
+    """The lake in three numbers: full size, and the typical month of each period (None if no
+    month of it is known). None for the whole lake if it can't be described."""
+    clear = [r["water_ha"] for r in rows if r["source"] == "photo"]
+    full = float(np.percentile(clear, 90)) if len(clear) >= 6 else 0.0
+    if full < 1:
+        return None
+
+    def typical(years):
+        areas = [r["water_ha"] for r in rows if r["source"] and r["month"][:4] in years]
+        return float(np.median(areas)) if areas else None
+
+    return {"full_ha": full, "before_ha": typical(before), "after_ha": typical(after)}
+
+
 def lake_story(rows: list[dict], before: list[str], after: list[str],
                low: float = 0.25, high: float = 0.75, radar_error: float = 0.0) -> list[str]:
     """rows: from timeline(). radar_error: its typical error as a share of full size."""
@@ -104,9 +119,10 @@ def lake_story(rows: list[dict], before: list[str], after: list[str],
     clear = [r for r in good if r["source"] == "photo"]
     if len(clear) < 6:
         return ["Too few clear months to describe this lake over time."]
-    full = float(np.percentile([r["water_ha"] for r in clear], 90))
-    if full < 1:
+    figures = key_figures(rows, before, after)
+    if not figures:
         return ["Almost no water was seen in this box."]
+    full = figures["full_ha"]
     story = [f"Full size: about {ha(full)} of water."]
 
     # Radar is off by a few percent of full size: too rough to name the driest month.
@@ -133,13 +149,8 @@ def lake_story(rows: list[dict], before: list[str], after: list[str],
             story.append("It was not back to three quarters of full size by the last clear "
                          f"month ({month_name(good[-1]['month'])}).")
 
-    typical = {}
-    for period, years in (("before", before), ("after", after)):
-        areas = [r["water_ha"] for r in good if r["month"][:4] in years]
-        if areas:
-            typical[period] = float(np.median(areas))
-    if len(typical) == 2:
-        b, a = typical["before"], typical["after"]
+    b, a = figures["before_ha"], figures["after_ha"]
+    if None not in (b, a):
         change = (a - b) / b if b else 0.0
         trend = ("about the same" if abs(change) < 0.05
                  else f"{change:.0%} more" if change > 0 else f"{-change:.0%} less")

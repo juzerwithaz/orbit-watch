@@ -168,6 +168,12 @@ def test_lake_comes_with_its_story(client, tmp_path):
     assert "Lowest water seen: June 2019, 5.0 ha (5% of full size)." in lake["story"]
     assert [r["source"] for r in lake["timeline"][:2]] == [None, "photo"]
     assert not lake["timeline"][1]["frame"]  # no picture drawn for that month
+    assert lake["figures"] == {"full_ha": 100.0, "before_ha": 100.0, "after_ha": 100.0}
+    assert client.get("/lakes").json()[0]["cover"] is None
+    (folder / "frames").mkdir()
+    for month in ("2019-01", "2019-03"):  # January's photo is cloudy: not a good cover
+        (folder / "frames" / f"{month}.webp").write_bytes(b"picture")
+    assert client.get("/lakes").json()[0]["cover"] == "2019-03"
 
 
 def test_monthly_pictures(client, tmp_path):
@@ -329,3 +335,16 @@ def test_examples_are_installed_once_and_never_overwrite(settings, tmp_path):
     (out / "change.tif").write_text("my own run")   # the user re-processed the lake
     assert install_examples(settings) == []          # already there: left alone
     assert (out / "change.tif").read_text() == "my own run"
+
+
+def test_browsers_always_ask_for_the_newest_page(settings, tmp_path, monkeypatch):
+    """Without this header a browser may keep showing the app as it was before an update."""
+    dist = tmp_path / "web" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<h1>new version</h1>")
+    (dist / "app.js").write_text("1")
+    monkeypatch.setattr("server.api.ROOT", tmp_path)
+    client = TestClient(create_app(settings))
+    page = client.get("/")
+    assert page.text == "<h1>new version</h1>" and page.headers["cache-control"] == "no-cache"
+    assert client.get("/app.js").text == "1"
