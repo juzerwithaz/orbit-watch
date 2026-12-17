@@ -24,22 +24,27 @@ and the ring of dried-out shore shows up all around it.*
 - **Map of change** for each lake: lost water, drier, new water, wetter, permanent water,
   with hectares for each, on a satellite or street map.
 - **"How often water" layers** for each period, and click anywhere to see that spot's numbers.
-- **Play through time**: press play, or drag along the time bar, and the map shows each month from
-  2019 to 2024 with its shoreline drawn in. Solid bars are clear photos, hollow bars are radar.
+- **Play through time**: press play, or drag along the water chart, and the map shows each month from
+  2019 to 2024 with its shoreline drawn in. A strip under the chart says whether a month was
+  measured in a clear photo or by radar.
+- **Driest and fullest month** side by side, as satellite photos. Click one to see it on the map.
 - **The lake's story**: a few sentences written from those months by fixed rules, e.g. Puzhal: *"Lowest water seen: June 2019, 19 ha (1% of full size).
   Back above three quarters of full size by December 2019."* Below it, a short background from
   the lake's Wikipedia article, labelled as Wikipedia's text.
-- **Watch a new lake**: search a place by name (the box is drawn for you) or draw one by hand,
+- **Add a lake**: search a place by name (the box is drawn for you) or draw one by hand,
   pick the years, and a background worker processes it. A timer shows how long it has run.
 - **One-command setup** with Docker, or run it directly with Python.
 
-| Bellandur (Bengaluru): how often each spot was water, 2023–24 | Watch a new lake: search, box drawn for you |
+| Bellandur (Bengaluru): how often each spot was water, 2023–24 | Add a lake: search, box drawn for you |
 |---|---|
 | ![Bellandur water frequency](assets/app_bellandur_frequency.jpg) | ![Requesting Hussain Sagar](assets/app_request.jpg) |
 
 | June 2019: a clear photo of a nearly dry lake | November 2019: radar, through the monsoon cloud |
 |---|---|
 | ![Puzhal in June 2019](assets/app_puzhal_photo.jpg) | ![Puzhal in November 2019](assets/app_puzhal_radar.jpg) |
+
+![The lake gallery](assets/app_lakes.jpg)
+*All processed lakes, each with its latest clear photo.*
 
 ## How it works
 
@@ -169,7 +174,7 @@ Mead has no photos here for 2021–2022, yet radar shows it shrinking from about
 - **Radar is weakest when a lake is nearly dry**: a smooth, dry or muddy lake bed looks like water
   to it. On windy days it sees too little water. So the "lowest water" is only ever claimed from a clear photo, and every lake shows its
   typical and its worst radar error.
-- **The change map itself uses photos only.** Radar fills the time bar and the story.
+- **The change map itself uses photos only.** Radar fills the water chart and the story.
 - **10 m pixels**: ponds a few pixels wide and the edges of any lake are mixed pixels.
 - **Box size is limited to 400 km²**, because each month is built in memory. Bigger areas
   would need to be processed in tiles.
