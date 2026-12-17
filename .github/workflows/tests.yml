@@ -1,5 +1,5 @@
-# Runs on GitHub's computers after every push and pull request: the Python tests, and a check
-# that the web app still builds. The green/red badge in the README comes from this.
+# Runs on GitHub's computers after every push and pull request: the Python tests, the web
+# app's own test, and a check that it still builds. The green/red badge in the README comes from this.
 name: tests
 
 on:
@@ -34,4 +34,5 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - run: npm test
       - run: npm run build

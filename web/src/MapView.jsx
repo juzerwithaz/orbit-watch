@@ -50,6 +50,7 @@ export default function MapView({ lake, picture, smooth, opacity, basemap, drawi
   const map = useRef(null);
   const [ready, setReady] = useState(false);
   const firstCorner = useRef(null);
+  const opened = useRef(false); // has the first lake been shown?
   const onBoxDrawnRef = useRef(onBoxDrawn); // always the latest callback, for map events
   onBoxDrawnRef.current = onBoxDrawn;
   const onPointClickRef = useRef(onPointClick);
@@ -74,9 +75,10 @@ export default function MapView({ lake, picture, smooth, opacity, basemap, drawi
         })),
       },
     });
-    m.addControl(new NavigationControl(), "top-right");
+    m.addControl(new NavigationControl({ showCompass: false }), "top-right");
     m.addControl(new ScaleControl(), "bottom-right");
-    m.on("load", () => {
+    // "style.load", not "load": that one also waits for every background tile to arrive.
+    m.on("style.load", () => {
       m.addSource("box", { type: "geojson", data: EMPTY });
       m.addLayer({ id: "box-fill", type: "fill", source: "box",
                    paint: { "fill-color": "#ffd640", "fill-opacity": 0.12 } });
@@ -89,7 +91,7 @@ export default function MapView({ lake, picture, smooth, opacity, basemap, drawi
     m.on("click", async (e) => {
       if (drawingRef.current || !onPointClickRef.current) return;
       const html = await onPointClickRef.current(e.lngLat);
-      if (html) new Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(e.lngLat).setHTML(html).addTo(m);
+      if (html) new Popup({ closeButton: true, maxWidth: "none" }).setLngLat(e.lngLat).setHTML(html).addTo(m);
     });
     map.current = m;
     return () => m.remove(); // React removed the component: free the map
@@ -127,11 +129,17 @@ export default function MapView({ lake, picture, smooth, opacity, basemap, drawi
                           "raster-opacity": opacity } }, "box-fill");
   }, [ready, lake, picture]);
 
-  // Fly to a lake when a different one is selected (not when only the layer changes).
+  // Fly to a lake when a different one is selected (not when only the layer changes). The
+  // first one is simply there when the page opens.
   useEffect(() => {
     if (!ready || !lake) return;
     const [[w, n], , [e, s]] = lake.overlay_corners;
-    map.current.fitBounds([[w, s], [e, n]], { padding: 40, duration: 1200 });
+    // On a wide map, keep the lake clear of the card on its left (.map-card in styles.css).
+    const left = map.current.getContainer().clientWidth > 760 ? 360 : 32;
+    map.current.fitBounds([[w, s], [e, n]],
+                          { padding: { top: 32, right: 64, bottom: 32, left },
+                            duration: opened.current ? 1200 : 0 });
+    opened.current = true;
   }, [ready, lake?.lake]);
 
   // Fly to a searched place.
@@ -179,5 +187,5 @@ export default function MapView({ lake, picture, smooth, opacity, basemap, drawi
     };
   }, [ready, drawing]);
 
-  return <div ref={container} className="map" />;
+  return <div ref={container} className="map" role="region" aria-label="Map" />;
 }

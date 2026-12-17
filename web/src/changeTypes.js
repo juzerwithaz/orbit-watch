@@ -15,9 +15,18 @@ export const LAYERS = ["change", "water_before", "water_after"];
 export const hectares = (ha) =>
   `${ha.toLocaleString("en", { maximumFractionDigits: ha < 10 ? 1 : 0 })} ha`;
 
-export const period = (years) => (years.length > 1 ? `${years[0]}–${years.at(-1)}` : years[0]);
+// "2019–2020"; the invisible word joiners keep it on one line.
+export const period = (years) => (years.length > 1 ? `${years[0]}\u2060–\u2060${years.at(-1)}` : years[0]);
 
-export const percent = (share) => (share === null ? "not seen clearly" : `${Math.round(share * 100)} % of months`);
+export const percent = (share) => (share === null ? "not seen clearly" : `${Math.round(share * 100)}% of months`);
+
+// How the typical month changed between the two periods, in words. Under 5 % counts as the
+// same, like in the story (pipeline/story.py).
+export function trend({ before_ha, after_ha }) {
+  if (!before_ha || after_ha === null) return null;
+  const change = (100 * (after_ha - before_ha)) / before_ha;
+  return Math.abs(change) < 5 ? "About the same water" : `${Math.round(Math.abs(change))}% ${change > 0 ? "more" : "less"} water`;
+}
 
 // "lake_mead" -> "Lake Mead"
 export const title = (name) => name.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");

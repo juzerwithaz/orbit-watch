@@ -18,21 +18,21 @@ export default function WikipediaBox({ lake }) {
 
   if (state.status === "loading" || state.status === "none") return null;
   if (state.status === "error") {
-    return <p className="muted small">Wikipedia background is unavailable right now.</p>;
+    return <section><p className="note">Wikipedia background is unavailable right now.</p></section>;
   }
   const { title, extract, url } = state.article;
   return (
-    <aside className="wiki">
-      <h3>Background from Wikipedia</h3>
+    <section>
+      <h3>From Wikipedia</h3>
       <p>{extract}</p>
-      <p className="small">
+      <p>
         <a href={url} target="_blank" rel="noreferrer">Read “{title}” on Wikipedia</a>
       </p>
-      <p className="muted small">
+      <p className="note">
         Text from Wikipedia, under{" "}
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
           CC BY-SA 4.0</a>. Not measured by OrbitWatch.
       </p>
-    </aside>
+    </section>
   );
 }

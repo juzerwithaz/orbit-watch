@@ -1,12 +1,13 @@
-// The whole app: side panel on the left, map on the right.
+// The whole app: top bar, map with its card, report on the right, water profile below.
 // App holds the shared state (which lake, the drawn box, ...) and passes it down as props;
 // child components report back through the on... functions.
 
 import { useEffect, useState } from "react";
 import { getLake, getPoint, listLakes } from "./api.js";
-import { CHANGE_TYPES, hectares, monthLabel, percent, period } from "./changeTypes.js";
+import { CHANGE_TYPES, percent, period } from "./changeTypes.js";
 import LakeDetails from "./LakeDetails.jsx";
 import LakeList from "./LakeList.jsx";
+import MapCard from "./MapCard.jsx";
 import MapView from "./MapView.jsx";
 import RequestForm from "./RequestForm.jsx";
 import SearchBox from "./SearchBox.jsx";
@@ -18,7 +19,7 @@ const toName = (place) =>
     .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
 
 export default function App() {
-  const [lakes, setLakes] = useState([]);
+  const [lakes, setLakes] = useState(null); // null = still loading
   const [selected, setSelected] = useState(null); // lake name
   const [lake, setLake] = useState(null);         // its full details
   const [overlayVersion, setOverlayVersion] = useState(Date.now());
@@ -30,23 +31,30 @@ export default function App() {
   const [box, setBox] = useState(null);
   const [focus, setFocus] = useState(null); // a box for the map to fly to
   const [suggestedName, setSuggestedName] = useState(null);
+  const [adding, setAdding] = useState(false); // right side: the "Add a lake" form, or the report
   const [error, setError] = useState(null);
 
   const refreshLakes = () => listLakes().then(setLakes).catch((e) => setError(e.message));
 
-  // On start: load the lake list and select the first lake.
+  // On start: open the lake named in the address (#puzhal_lake), or else the one that changed
+  // most, of those that have monthly pictures to play.
   useEffect(() => {
     listLakes()
       .then((list) => {
         setLakes(list);
-        if (list.length) setSelected(list[0].name);
+        const withPictures = list.filter((l) => l.cover);
+        const changed = ({ hectares: ha }) => ha["lost water"] + ha.drier + ha["new water"] + ha.wetter;
+        const first = list.find((l) => `#${l.name}` === location.hash)
+          ?? (withPictures.length ? withPictures : list).sort((a, b) => changed(b) - changed(a))[0];
+        if (first) setSelected(first.name);
       })
-      .catch((e) => setError(`Can't reach the API: ${e.message}`));
+      .catch((e) => setError(`Can't reach the API (${e.message}). Start it, then reload this page.`));
   }, []);
 
   // Whenever the selection changes, fetch that lake's details.
   useEffect(() => {
     if (!selected) return;
+    history.replaceState(null, "", `#${selected}`); // a reload or a shared link opens it again
     setMonth(null);
     getLake(selected).then(setLake).catch((e) => setError(e.message));
   }, [selected, overlayVersion]);
@@ -69,6 +77,7 @@ export default function App() {
   // A search result was picked: fly there, draw its box, and suggest a name.
   function placePicked(place) {
     setDrawing(false);
+    setAdding(true);
     setBox(place.bbox);
     setFocus({ bbox: place.bbox, at: Date.now() }); // "at": fly again even to the same place
     setSuggestedName({ name: toName(place.name), at: Date.now() });
@@ -86,20 +95,52 @@ export default function App() {
     setBox(null);
     setOverlayVersion(Date.now()); // fresh results: make the map reload the picture
     setSelected(name);
+    setAdding(false);
   }
 
   return (
     <div className="app">
-      <aside className="panel">
-        <header>
-          <h1>OrbitWatch</h1>
-          <p className="muted">Where lakes gained and lost water, seen from space.</p>
-        </header>
-        {error && <p className="error">{error}</p>}
+      <header className="top">
+        <h1>
+          {/* The mark: a round satellite view, half full of water. */}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" /><path d="M2 12a10 10 0 0 0 20 0z" />
+          </svg>
+          OrbitWatch
+        </h1>
+        <LakeList lakes={lakes} selected={selected}
+                  onSelect={(name) => { setSelected(name); setAdding(false); }} />
+        <SearchBox onPick={placePicked} />
+        <button type="button" className="add" aria-pressed={adding} onClick={() => setAdding(!adding)}>
+          Add a lake
+        </button>
+      </header>
 
-        <LakeList lakes={lakes} selected={selected} onSelect={setSelected} />
+      <main className="map-area">
+        <MapView lake={lake} picture={picture} opacity={now ? 1 : opacity} smooth={Boolean(now)}
+                 onPointClick={pointInfo}
+                 basemap={basemap} drawing={drawing} box={box} focus={focus}
+                 onBoxDrawn={(b) => { setBox(b); setDrawing(false); }} />
+        <fieldset className="segments basemaps">
+          <legend>Background</legend>
+          {[["satellite", "Satellite"], ["streets", "Streets"]].map(([id, label]) => (
+            <label key={id}>
+              <input type="radio" name="basemap" checked={id === basemap} onChange={() => setBasemap(id)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </main>
+      {lake && !adding && <MapCard lake={lake} layer={layer} month={now}
+                        onLayer={(l) => { setMonth(null); setLayer(l); }}
+                        opacity={opacity} onOpacity={setOpacity} />}
 
+      <aside className="side" aria-label={adding ? "Add a lake" : "Report"}>
+        {error && <p className="error" role="alert">{error}</p>}
         <RequestForm
+          open={adding}
+          onOpen={() => setAdding(true)}
+          onClose={() => setAdding(false)}
           box={box}
           drawing={drawing}
           onDraw={() => { setBox(null); setDrawing(true); }}
@@ -108,42 +149,17 @@ export default function App() {
           onJobDone={jobDone}
           suggestedName={suggestedName}
         />
-
-        {lake && <LakeDetails lake={lake} layer={month ? null : layer}
-                              onLayer={(l) => { setMonth(null); setLayer(l); }}
-                              opacity={opacity} onOpacity={setOpacity} />}
+        {!adding && lake && <LakeDetails lake={lake} month={month} onMonth={setMonth} frameUrl={frameUrl} />}
+        {!adding && !lake && !error && (lakes?.length === 0 ? (
+          <div className="report">
+            <h2>No lakes yet</h2>
+            <p className="lead">Find one with the search at the top, or add one by drawing a box.</p>
+          </div>
+        ) : <p className="note" role="status">Loading the lake</p>)}
       </aside>
 
-      <main className="map-area">
-        <div className="map-box">
-          <MapView lake={lake} picture={picture} opacity={now ? 1 : opacity} smooth={Boolean(now)}
-                   onPointClick={pointInfo}
-                   basemap={basemap} drawing={drawing} box={box} focus={focus}
-                   onBoxDrawn={(b) => { setBox(b); setDrawing(false); }} />
-          <SearchBox onPick={placePicked} />
-          <div className="basemap-switch">
-            {["satellite", "streets"].map((b) => (
-              <button key={b} className={b === basemap ? "selected" : ""} onClick={() => setBasemap(b)}>
-                {b}
-              </button>
-            ))}
-          </div>
-          {now && (
-            <div className="month-card">
-              <p className="month-name">{monthLabel(month)}</p>
-              <p>{now.source ? `${now.source === "radar" ? "About " : ""}${hectares(now.water_ha)} of water` : "Hidden by cloud"}</p>
-              <p className="muted small">
-                {now.source === "photo" ? "Clear photo from Sentinel-2"
-                  : now.source === "radar" ? "Radar image from Sentinel-1, which sees through cloud"
-                  : "No clear photo this month"}
-              </p>
-              <button type="button" onClick={() => setMonth(null)}>Back to what changed</button>
-            </div>
-          )}
-        </div>
-        {lake?.timeline.length > 0 &&
-          <Timeline lake={lake} month={month} onMonth={setMonth} frameUrl={frameUrl} />}
-      </main>
+      {lake?.timeline.length > 0 &&
+        <Timeline lake={lake} month={month} onMonth={setMonth} frameUrl={frameUrl} />}
     </div>
   );
 }

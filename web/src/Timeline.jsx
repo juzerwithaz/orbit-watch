@@ -1,11 +1,13 @@
-// The time bar under the map: one bar per month (hectares of water), which is also the
-// control that moves the map through time.
-//   solid bar   measured in a clear photo        hollow bar  measured by radar, through cloud
-//   grey tick   not known: hidden by cloud, so "no data" never looks like "no water"
-// Dragging and the arrow keys work because an invisible <input type="range"> lies on top of
-// the bars: the browser's own slider does the work, and screen readers understand it.
+// The water profile along the bottom: how much water the lake had, month by month. It is also
+// the control that moves the map through time.
+//   the blue shape       hectares of water; it stops where nothing is known, so "no data"
+//                        never looks like "no water"
+//   the strip under it   how each month was measured: photo, radar through cloud, or not known
+// Dragging and the arrow keys work because an invisible <input type="range"> lies on top:
+// the browser's own slider does the work, and screen readers understand it.
 import { useEffect, useRef, useState } from "react";
-import { hectares, monthLabel, monthNote, title } from "./changeTypes.js";
+import { hectares, monthLabel, monthNote, period, title } from "./changeTypes.js";
+import { knownRuns, surface } from "./waterPath.js";
 
 const STEP_MS = 650; // time per month while playing
 
@@ -53,25 +55,49 @@ export default function Timeline({ lake, month, onMonth, frameUrl }) {
   }
 
   const years = rows.filter((r) => r.month.endsWith("-01")).map((r) => r.month.slice(0, 4));
-  const shown = hover === null ? null : rows[hover];
+  const across = (i) => `${(100 * i) / rows.length}%`; // where month i starts along the chart
+  const now = rows[at];
+  // The two periods the change map compares, marked over the years they cover.
+  const periods = [["Before", lake.before], ["After", lake.after]].map(([name, its]) => {
+    const inside = rows.filter((r) => its.includes(r.month.slice(0, 4)));
+    const style = { left: across(rows.indexOf(inside[0])), width: across(inside.length) };
+    return { name, years: period(its), style };
+  });
   return (
     <section className="timeline" aria-label={`Water in ${title(lake.lake)}, month by month`}>
-      {hasFrames && (
-        <button type="button" className="play" onClick={play}
-                aria-label={playing ? "Pause" : "Play through the months"}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {playing ? <path d="M7 5h4v14H7zM13 5h4v14h-4z" /> : <path d="M8 5l11 7-11 7z" />}
-          </svg>
-        </button>
-      )}
-      <div className="axis" aria-hidden="true">
-        <span>{hectares(top)}</span><span>0</span>
+      <div className="readout">
+        {hasFrames && (
+          <button type="button" className="play" onClick={play}
+                  aria-label={playing ? "Pause" : "Play through the months"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {playing ? <path d="M7 5h4v14H7zM13 5h4v14h-4z" /> : <path d="M8 5l11 7-11 7z" />}
+            </svg>
+          </button>
+        )}
+        <div>
+          <p className="readout-month">{now ? monthLabel(month) : `${years[0]} to ${years.at(-1)}`}</p>
+          <p className="readout-ha">
+            {!now ? `${rows.length} months` : !now.source ? "Not known"
+              : `${now.source === "radar" ? "About " : ""}${hectares(now.water_ha)}`}
+          </p>
+          <p className="note">
+            {!now ? (hasFrames ? "Press play, or pick a month" : "Pick a month on the chart")
+              : now.source === "photo" ? "Clear photo, Sentinel-2"
+              : now.source === "radar" ? "Radar, Sentinel-1" : "Hidden by cloud"}
+          </p>
+        </div>
       </div>
-      <div className="plot" style={{ "--n": rows.length }}>
-        <div className="bars" ref={bars} onMouseMove={point} onMouseLeave={() => setHover(null)}>
+
+      <div className="axis" aria-hidden="true"><span>{hectares(top)}</span><span>0</span></div>
+      <div className="plot">
+        <div className="periods" aria-hidden="true">
+          {periods.map((p) => <span key={p.name} style={p.style}>{p.name}<span>, {p.years}</span></span>)}
+        </div>
+        <div className="bars" ref={bars} style={{ "--n": rows.length }}
+             onMouseMove={point} onMouseLeave={() => setHover(null)}>
           <input type="range" min="0" max={rows.length - 1} value={Math.max(at, 0)}
                  aria-label="Month shown on the map"
-                 aria-valuetext={at < 0 ? "Change map" : `${monthLabel(month)}, ${monthNote(rows[at])}`}
+                 aria-valuetext={now ? `${monthLabel(month)}, ${monthNote(now)}` : "Change map"}
                  onPointerDown={(e) => { // a first click on January 2019 is not a "change" from 0
                    setPlaying(false);
                    const box = e.currentTarget.getBoundingClientRect();
@@ -79,29 +105,38 @@ export default function Timeline({ lake, month, onMonth, frameUrl }) {
                    onMonth(rows[Math.max(0, Math.min(rows.length - 1, i))].month);
                  }}
                  onChange={(e) => { setPlaying(false); onMonth(rows[e.target.value].month); }} />
-          <div className="bar-row" aria-hidden="true">
-            {rows.map((r, i) => (
-              <div key={r.month} className={
-                `slot${i === at ? " now" : ""}${i === hover ? " hover" : ""}` +
-                `${i && r.month.endsWith("-01") ? " new-year" : ""}`}>
-                {/* At least 2px tall, so a nearly dry month still shows as a sliver. */}
-                <div className={`bar ${r.source ?? "unknown"}`}
-                     style={r.source ? { height: `max(2px, ${(100 * Math.min(r.water_ha, top)) / top}%)` } : undefined} />
-              </div>
-            ))}
+          <div className="profile" aria-hidden="true">
+            {periods.map((p) => <i key={p.name} className="band" style={p.style} />)}
+            {years.map((y, i) => i > 0 && <i key={y} className="new-year" style={{ left: across(i * 12) }} />)}
+            <svg viewBox={`0 0 ${rows.length} 100`} preserveAspectRatio="none">
+              {knownRuns(rows).map((run) => {
+                const line = surface(rows, run, top);
+                return (
+                  <g key={run[0]}>
+                    <path className="water" d={`${line}V100H${run[0]}Z`} />
+                    <path className="shore" d={line} />
+                  </g>
+                );
+              })}
+            </svg>
+            {hover !== null && <i className="cursor" style={{ left: across(hover + 0.5) }} />}
+            {now && <i className="cursor now" style={{ left: across(at + 0.5) }} />}
           </div>
-          {shown && (
-            <div className="chart-tip" style={{ left: `clamp(80px, ${((hover + 0.5) / rows.length) * 100}%, calc(100% - 80px))` }}>
-              <b>{monthLabel(shown.month)}</b> {monthNote(shown)}
+          {hover !== null && (
+            <div className="chart-tip" style={{ left: `clamp(130px, ${across(hover + 0.5)}, calc(100% - 130px))` }}>
+              <b>{monthLabel(rows[hover].month)}</b> {monthNote(rows[hover])}
             </div>
           )}
+        </div>
+        <div className="sources" aria-hidden="true">
+          {rows.map((r) => <i key={r.month} className={r.source ?? "unknown"} />)}
         </div>
         <div className="years" aria-hidden="true">{years.map((y) => <span key={y}>{y}</span>)}</div>
       </div>
       <ul className="timeline-key">
-        <li><i className="bar photo" /> Clear photo</li>
-        {usesRadar && <li><i className="bar radar" /> Radar, through cloud</li>}
-        {rows.some((r) => !r.source) && <li><i className="bar unknown" /> Not known</li>}
+        <li><i className="photo" /> Clear photo</li>
+        {usesRadar && <li><i className="radar" /> Radar, through cloud</li>}
+        {rows.some((r) => !r.source) && <li><i className="unknown" /> Not known</li>}
       </ul>
     </section>
   );

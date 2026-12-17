@@ -33,27 +33,27 @@ export default function SearchBox({ onPick }) {
   }
 
   return (
-    <div className="search">
+    <div className="search" onKeyDown={(e) => e.key === "Escape" && setResults(null)}>
       <form onSubmit={submit}>
-        <input type="search" value={query} placeholder="Search a lake, e.g. Hussain Sagar"
+        <input type="search" value={query} placeholder="Find any lake, e.g. Hussain Sagar"
                aria-label="Search for a place" onChange={(e) => setQuery(e.target.value)} />
-        <button type="submit" disabled={busy}>{busy ? "…" : "Search"}</button>
+        <button type="submit" disabled={busy}>{busy ? "Searching" : "Search"}</button>
       </form>
       {error && <p className="search-msg error">{error}</p>}
-      {results && results.length === 0 && <p className="search-msg muted">No place found. Try adding the city or country.</p>}
+      {results && results.length === 0 && <p className="search-msg">No place found. Try adding the city or country.</p>}
       {results && results.length > 0 && (
         <ul className="search-results">
           {results.map((r, i) => (
             <li key={i}>
-              <button onClick={() => pick(r)}>
+              <button type="button" onClick={() => pick(r)}>
                 <span className="result-name">{r.name}</span>
-                <span className="muted small">{r.kind}, {r.place}</span>
+                <span className="note">{r.kind}, {r.place}</span>
               </button>
             </li>
           ))}
+          <li className="note">Search © OpenStreetMap contributors (Nominatim)</li>
         </ul>
       )}
-      <p className="search-credit muted">Search © OpenStreetMap contributors (Nominatim)</p>
     </div>
   );
 }

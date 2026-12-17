@@ -1,4 +1,4 @@
-// "Watch a new lake": draw a box, name it, pick the two periods, send it as a job, then
+// "Add a lake": draw a box, name it, pick the two periods, send it as a job, then
 // follow the job until it's done. The server re-checks everything (size, name, years);
 // the checks here only give quicker feedback.
 
@@ -44,11 +44,11 @@ function YearRange({ label, value, onChange }) {
   return (
     <div className="year-range">
       <span>{label}</span>
-      <select value={from} onChange={(e) => onChange([Number(e.target.value), Math.max(to, Number(e.target.value))])}>
+      <select aria-label={`${label}, first year`} value={from} onChange={(e) => onChange([Number(e.target.value), Math.max(to, Number(e.target.value))])}>
         {YEARS.map((y) => <option key={y}>{y}</option>)}
       </select>
       <span>to</span>
-      <select value={to} onChange={(e) => onChange([Math.min(from, Number(e.target.value)), Number(e.target.value)])}>
+      <select aria-label={`${label}, last year`} value={to} onChange={(e) => onChange([Math.min(from, Number(e.target.value)), Number(e.target.value)])}>
         {YEARS.map((y) => <option key={y}>{y}</option>)}
       </select>
     </div>
@@ -56,13 +56,12 @@ function YearRange({ label, value, onChange }) {
 }
 
 export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClearBox, onJobDone,
-                                     suggestedName }) {
+                                     suggestedName, open, onOpen, onClose }) {
   const [name, setName] = useState("");
   const [before, setBefore] = useState([2019, 2020]);
   const [after, setAfter] = useState([2023, 2024]);
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
-  const [open, setOpen] = useState(false);
 
   // On page load: pick up the job we were following before the reload, if any.
   useEffect(() => {
@@ -77,10 +76,10 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   useEffect(() => {
     if (suggestedName && !running) setName(suggestedName.name);
   }, [suggestedName]);
-  // A box on the map or a running job belongs to this form: open it so you can see it.
+  // After a reload, a job that is still running shows itself again.
   useEffect(() => {
-    if (box || drawing || running) setOpen(true);
-  }, [box, drawing, running]);
+    if (running) onOpen();
+  }, [running]);
   const problem =
     !box ? "Draw a box around the lake first." :
     area > MAX_KM2 ? `The box is ${area.toFixed(0)} km², the limit is ${MAX_KM2} km².` :
@@ -116,39 +115,46 @@ export default function RequestForm({ box, drawing, onDraw, onCancelDraw, onClea
   }, [running, job?.id]);
 
   return (
-    <details className="request" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Watch a new lake</summary>
-      <div className="row">
-        {drawing ? (
-          <button type="button" onClick={onCancelDraw}>Cancel drawing</button>
-        ) : (
-          <button type="button" onClick={onDraw} disabled={running}>
-            {box ? "Redraw box" : "Draw a box"}
-          </button>
-        )}
-        {box && !drawing && <button type="button" className="link" onClick={onClearBox}>Clear</button>}
-      </div>
-      {!box && !drawing && <p className="muted small">Search for a lake on the map, or draw a box around it yourself.</p>}
-      {drawing && <p className="muted small">Click one corner on the map, then the opposite corner.</p>}
-      {box && !drawing && <p className="muted small">Box: {area.toFixed(1)} km²</p>}
-
+    // Hidden, not removed, while the report shows: it keeps following its job.
+    <section className="request" hidden={!open}>
+      <button type="button" className="text-button" onClick={onClose}>Back to the report</button>
+      <h2>Add a lake</h2>
+      <p className="lead">OrbitWatch measures its water month by month and compares two periods.</p>
       <form onSubmit={submit}>
-        <label>
-          Name
-          <input value={name} placeholder="e.g. bellandur" disabled={running}
-                 onChange={(e) => setName(e.target.value.toLowerCase())} />
-        </label>
-        <YearRange label="Before" value={before} onChange={setBefore} />
-        <YearRange label="After" value={after} onChange={setAfter} />
-        <button type="submit" className="primary" disabled={Boolean(problem) || running}>
-          Watch this lake
-        </button>
-        {problem && box && <p className="muted small">{problem}</p>}
+        <ol className="steps">
+          <li>
+            <h3>Mark the lake on the map</h3>
+            <p className="note">
+              {drawing ? "Click one corner on the map, then the opposite corner."
+                : box ? `Your box covers ${area.toFixed(1)} km².`
+                : "Find it with the search at the top, or draw a box around it yourself."}
+            </p>
+            <div className="row">
+              {drawing
+                ? <button type="button" onClick={onCancelDraw}>Cancel drawing</button>
+                : <button type="button" onClick={onDraw} disabled={running}>{box ? "Redraw box" : "Draw a box"}</button>}
+              {box && !drawing && <button type="button" className="text-button" onClick={onClearBox}>Clear box</button>}
+            </div>
+          </li>
+          <li>
+            <h3><label htmlFor="lake-name">Name it</label></h3>
+            <input id="lake-name" name="name" type="text" autoComplete="off" value={name}
+                   placeholder="hussain_sagar" disabled={running}
+                   onChange={(e) => setName(e.target.value.toLowerCase())} />
+          </li>
+          <li>
+            <h3>Choose the two periods</h3>
+            <YearRange label="Before" value={before} onChange={setBefore} />
+            <YearRange label="After" value={after} onChange={setAfter} />
+          </li>
+        </ol>
+        <button type="submit" className="primary" disabled={Boolean(problem) || running}>Add this lake</button>
+        {problem && box && <p className="note">{problem}</p>}
       </form>
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {job && <JobStatus job={job} />}
-    </details>
+    </section>
   );
 }
 
@@ -169,8 +175,8 @@ function JobStatus({ job }) {
     null;
 
   const text = {
-    queued: "Waiting for the worker…",
-    running: `Working: ${job.stage ?? "starting"}…`,
+    queued: "Waiting for the worker.",
+    running: `Working: ${job.stage ?? "starting"}.`,
     done: "Done. The lake is now in the list.",
     failed: `Failed: ${job.error}`,
   }[job.status];
@@ -179,7 +185,7 @@ function JobStatus({ job }) {
       <strong>Job {job.id}</strong> {text}
       {timer && <span className="timer">{timer}</span>}
       {job.status === "running" && (
-        <span className="muted small"> Small lakes take about an hour, big boxes several hours. You can close this page: the job keeps going.</span>
+        <span className="note"> Small lakes take about an hour, big boxes several hours. You can close this page: the job keeps going.</span>
       )}
     </p>
   );
